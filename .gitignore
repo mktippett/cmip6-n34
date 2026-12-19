@@ -2,6 +2,7 @@
 n34_data/
 n34r_data/
 ar6_data/
+ar6_pr_data/
 lens2_n34r_data/
 *.nc
 *.zarr

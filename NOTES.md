@@ -1,5 +1,10 @@
 # Project Notes
 
+## 2026-12-18 — cmip6_ar6.py --variable pr
+- Git: 6f87d07  |  Written: 271  |  Skipped (existed): 0
+- Dropped (NaN): 0
+- No members: 0
+
 ## 2026-08-24 — lens2_n34r.py
 - Git: 9fb939f  |  Written: 3  |  Skipped (existed): 1
 - Dropped (NaN): 0

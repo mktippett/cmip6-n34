@@ -1,6 +1,6 @@
 # CMIP6 Niño 3.4 and AR6 Regional Averages
 
-Two parallel pipelines compute the same two diagnostics — the Niño 3.4 index and IPCC AR6 regional temperature averages — from different model archives:
+Two parallel pipelines compute the same two diagnostics — the Niño 3.4 index and IPCC AR6 regional temperature averages (plus AR6 regional precipitation for CMIP6) — from different model archives:
 
 - **CMIP6 pipeline** (`cmip6_*.py`): multi-model archive on Google Cloud Storage, ~34 models × 8 experiments
 - **CESM2-LE pipeline** (`lens2_*.py`): NCAR Large Ensemble (LENS2) on AWS S3, 100 members × 2 experiments, split into two 50-member forcing variants
@@ -16,7 +16,7 @@ Both pipelines compute:
 
 Source: Pangeo CMIP6 catalog on Google Cloud (`gs://cmip6-pds`), anonymous access.
 
-Variables: `ts` (Amon) for Niño 3.4; `tas` (Amon) for AR6 regions.
+Variables: `ts` (Amon) for Niño 3.4; `tas` and `pr` (Amon) for AR6 regions.
 
 Models must provide all eight experiments: `historical`, `ssp126`, `ssp245`, `ssp370`, `ssp585`, `abrupt-4xCO2`, `piControl`, `1pctCO2`. NIMS-KMA excluded (time format incompatibility). `cmip6_utils.py` must be co-located with the download scripts.
 
@@ -25,7 +25,8 @@ Models must provide all eight experiments: `historical`, `ssp126`, `ssp245`, `ss
 ```bash
 python cmip6_n34.py > run_n34.log 2>&1
 python cmip6_n34r.py > run_n34r.log 2>&1
-python cmip6_ar6.py > run_ar6.log 2>&1
+python cmip6_ar6.py > run_ar6.log 2>&1                    # tas (default)
+python cmip6_ar6.py --variable pr > run_ar6_pr.log 2>&1   # precipitation
 
 # Restrict to one institution or model (restarts / testing)
 python cmip6_n34.py --institution NCAR
@@ -48,6 +49,12 @@ python compare_outputs.py n34_data/ /tmp/ # diff two output directories
 
 `ar6_data/ar6_{institution_id}_{source_id}_{experiment_id}.nc`
 - `tas (member_id, time, region)` — 2 m temperature, K; `abbrevs` and `names` non-dim coords
+
+`ar6_pr_data/ar6_pr_{institution_id}_{source_id}_{experiment_id}.nc`
+- `pr (member_id, time, region)` — precipitation, kg m⁻² s⁻¹ (×86400 for mm/day); same coords
+- MCM-UA-1-0 `1pctCO2` is excluded (units error in the published data); NorESM2-LM `ssp585` is included but carries an unresolved Pangeo erratum flag — see `specs/cmip6_ar6.md`
+
+Members in one file can cover different periods; shorter records are padded with NaN.
 
 Scalar coords on each file: `experiment_id`, `source_id`, `institution_id`.
 

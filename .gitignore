@@ -5,6 +5,7 @@ ar6_data/
 ar6_pr_data/
 lens2_n34r_data/
 cmip7_n34_data/
+cmip7_n34r_data/
 cmip7_refs.icechunk/
 *.nc
 *.zarr

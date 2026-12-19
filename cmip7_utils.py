@@ -1,16 +1,19 @@
-"""Shared utilities for CMIP7 scripts: ESGF catalog search and a virtual Zarr store.
+"""Shared utilities for CMIP7 scripts: ESGF catalog search, virtual Zarr store, driver.
 
 The store (Icechunk) holds only references to byte ranges in the NetCDF files on the
 ESGF servers. Nothing global is saved locally; data are streamed when computed.
 Run in the cmip7-arco environment (environment-cmip7.yml).
 """
 
+import argparse
 import re
 import signal
 import time
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from pathlib import Path
 
+import dask
 import icechunk
 import numpy as np
 import pandas as pd
@@ -22,7 +25,7 @@ from obstore.store import from_url
 from pystac_client import Client
 from virtualizarr.parsers import HDFParser
 
-from cmip6_utils import convert_to_cftime_no_leap, standardize_lonlat
+from cmip6_utils import append_run_summary, convert_to_cftime_no_leap, standardize_lonlat
 
 STAC_URLS = ["https://discovery.east.esgf.io", "https://discovery.west.esgf.io"]
 STORE_DIR = Path(__file__).parent / "cmip7_refs.icechunk"
@@ -34,6 +37,7 @@ EXPERIMENTS = [
 TIME_BOUNDS = ["time_bnds", "time_bounds"]
 COORDS = ["time", "lat", "lon", "latitude", "longitude"]
 TIME_DECODER = xr.coders.CFDatetimeCoder(use_cftime=True)
+ATTEMPTS = 3  # reads per member
 
 
 # --- Catalog ---------------------------------------------------------------
@@ -265,3 +269,151 @@ def time_limit(seconds):
     finally:
         signal.alarm(0)
         signal.signal(signal.SIGALRM, previous)
+
+
+# --- Driver ----------------------------------------------------------------
+
+class BadData(Exception):
+    """Published data are incomplete; the member is dropped."""
+
+
+def member_path(outdir, row, prefix):
+    return outdir / "members" / (
+        f"{prefix}_{row.institution_id}_{row.source_id}_{row.experiment_id}_"
+        f"{row.member_id}_{row.grid_label}_{row.version}.nc"
+    )
+
+
+def write_atomic(ds, path):
+    tmp = path.with_suffix(".tmp")
+    ds.to_netcdf(tmp, engine="h5netcdf", encoding={v: {"zlib": True} for v in ds.data_vars if ds[v].ndim})
+    tmp.rename(path)
+
+
+def compute_member(repo, row, path, limit, variable, units, reduce):
+    """Stream one member, reduce it to a Dataset of time series and save it."""
+    da = open_member(repo, row, variable, units)
+    if not months_contiguous(da):
+        raise BadData("missing or repeated months")
+    for attempt in range(ATTEMPTS):
+        try:
+            with time_limit(limit):
+                ds = reduce(da)
+            break
+        except Exception:
+            if attempt == ATTEMPTS - 1:
+                raise
+            time.sleep(10 * 2**attempt)
+    if any(ds[v].isnull().any() for v in ds.data_vars):
+        raise BadData("missing values")
+    write_atomic(ds, path)
+
+
+def assemble(rows, outdir, prefix):
+    """Combine saved members of one model/experiment. True if rewritten, None if empty."""
+    rows = sorted((r for r in rows if member_path(outdir, r, prefix).exists()),
+                  key=lambda r: member_key(r.member_id))
+    if not rows:
+        return None
+    r0 = rows[0]
+    path = outdir / f"{prefix}_{r0.institution_id}_{r0.source_id}_{r0.experiment_id}.nc"
+    ids = [r.dataset_id for r in rows]
+    if path.exists():
+        with xr.open_dataset(path, decode_times=TIME_DECODER) as old:
+            if old.dataset_id.values.tolist() == ids:
+                return False
+    members = [xr.load_dataset(member_path(outdir, r, prefix), decode_times=TIME_DECODER) for r in rows]
+    ds = xr.concat(members, dim="member_id", join="outer")
+    ds = ds.assign_coords(
+        member_id=[r.member_id for r in rows],
+        parent_experiment_id=("member_id", [r.parent_experiment_id for r in rows]),
+        parent_member_id=("member_id", [r.parent_member_id for r in rows]),
+        grid_label=("member_id", [r.grid_label for r in rows]),
+        version=("member_id", [r.version for r in rows]),
+        dataset_id=("member_id", ids),
+    )
+    for name in ("experiment_id", "source_id", "institution_id"):
+        ds[name] = getattr(r0, name)
+    write_atomic(ds, path)
+    return True
+
+
+def run(script, doc, prefix, variable, branded_name, units, reduce, default_dir):
+    """Command-line driver shared by the CMIP7 scripts; returns the exit code.
+
+    reduce maps one member's lazy (time, lat, lon) field to a computed Dataset of
+    time series. Files are named {prefix}_{institution}_{source}_{experiment}.nc.
+    """
+    parser = argparse.ArgumentParser(description=doc)
+    parser.add_argument("--source", nargs="+", help="Restrict to these source_ids")
+    parser.add_argument("--experiment", nargs="+", choices=EXPERIMENTS, default=EXPERIMENTS)
+    parser.add_argument("--member", nargs="+", help="Restrict to these member_ids")
+    parser.add_argument("--max-members", type=int, help="First N members per experiment (pilot)")
+    parser.add_argument("--connections", type=int, default=8, help="Chunks read at once")
+    parser.add_argument("--time-limit", type=int, default=900, help="Seconds per read attempt")
+    parser.add_argument("--outdir", type=Path, default=default_dir)
+    parser.add_argument("--store", type=Path, default=STORE_DIR)
+    args = parser.parse_args()
+    (args.outdir / "members").mkdir(parents=True, exist_ok=True)
+    dask.config.set(scheduler="threads", num_workers=args.connections)
+
+    df = search_catalogs(branded_name)
+    df = select_grid(df[df["experiment_id"].isin(EXPERIMENTS)])
+    available = df[df["experiment_id"].isin(args.experiment)]
+    if args.source:
+        unknown = set(args.source) - set(available["source_id"])
+        if unknown:
+            parser.error(f"no data for source_id: {', '.join(sorted(unknown))}")
+        available = available[available["source_id"].isin(args.source)]
+    print(f"Models: {available['source_id'].nunique()}, datasets: {len(available)}", flush=True)
+    repo = open_repository(available, args.store)
+    stored = stored_paths(repo, available)
+
+    dropped, failed, empty = [], [], []
+    n_written = n_existed = n_members = 0
+    for key, group in available.groupby(["institution_id", "source_id", "experiment_id"]):
+        rows = sorted(group.itertuples(), key=lambda r: member_key(r.member_id))
+        wanted = [r for r in rows if not args.member or r.member_id in args.member]
+        wanted = wanted[:args.max_members]
+        todo = [r for r in wanted if not member_path(args.outdir, r, prefix).exists()]
+        print(f"\n{' '.join(key)}: {len(rows)} available, {len(wanted)} requested, "
+              f"{len(todo)} to compute", flush=True)
+        with ThreadPoolExecutor(4) as pool:
+            references = {r.member_id: pool.submit(build_references, r, variable)
+                          for r in todo if group_path(r) not in stored}
+            for r in todo:
+                start = time.time()
+                try:
+                    if r.member_id in references:
+                        # Commits stay in this thread: local stores do not support concurrent ones
+                        store_member(repo, r, references[r.member_id].result())
+                    compute_member(repo, r, member_path(args.outdir, r, prefix),
+                                   args.time_limit, variable, units, reduce)
+                    n_members += 1
+                    print(f"  {r.member_id} ok ({time.time() - start:.0f} s)", flush=True)
+                except BadData as err:
+                    dropped.append((*key, r.member_id))
+                    print(f"  {r.member_id} [DROPPED: {err}]", flush=True)
+                except Exception as err:
+                    failed.append((*key, r.member_id))
+                    print(f"  {r.member_id} [FAILED: {type(err).__name__}: {' '.join(str(err).split())[:600]}]",
+                          flush=True)
+        # All saved members, including ones from earlier runs
+        status = assemble(rows, args.outdir, prefix)
+        if status is None:
+            empty.append(key)
+        elif status:
+            n_written += 1
+        else:
+            n_existed += 1
+
+    print(f"\nMembers computed: {n_members}; files written: {n_written}, unchanged: {n_existed}")
+    print(f"Dropped (incomplete data): {len(dropped)}")
+    print(f"Failed (rerun to retry): {len(failed)}")
+    for item in failed:
+        print("  " + " ".join(item))
+    if args.outdir.resolve() == default_dir.resolve():
+        label = script + (f" --max-members {args.max_members}" if args.max_members else "")
+        append_run_summary(label + (f" ({len(failed)} failed)" if failed else ""),
+                           n_written, n_existed, dropped, empty)
+    return 1 if failed else 0

@@ -5,7 +5,8 @@
 Extract the Niño 3.4 index, the area-averaged surface temperature (`ts`) over
 5°S-5°N, 170°W-120°W, from CMIP7 monthly output on ESGF. The definition is the one
 used for CMIP6 (`specs/cmip6_n34.md`). Global data are streamed through a local
-virtual Zarr store and are not saved.
+virtual Zarr store and are not saved. The steps other than the average itself are in
+`cmip7_utils.run`, which `cmip7_n34r.py` also uses.
 
 ## 2. Inputs
 
@@ -75,11 +76,12 @@ Environment: `cmip7-arco` (`environment-cmip7.yml`).
 |---|---|---|
 | 2026-12-19 | Initial version | Spec created |
 | 2026-12-19 | `UNSTRUCTURED_GRIDS` excluded in `select_grid`; longer error messages | Sections 4-6; GFDL request limit, historical end dates and parent labels from the full run |
+| 2026-12-19 | Download, retry, checkpoint and assembly code moved to `cmip7_utils.run`; `cmip7_n34.py` keeps only the average. No change in method: output identical for r1 of 3 models, `historical` and `scen7-h` | Section 1; CanESM6-0-MR open item |
 
 ## Open items
 
 - **UKCM2a-0-HH is not processed** (about 37 GB of transfer). Decide whether to include it. A run without `--source` would start it.
-- **CanESM6-0-MR r1i1p1f1 scenario joins.** The December 2021 to January 2022 step is 1.24-1.32 K in the three scenarios, above that historical run's largest December-to-January change (1.11 K). The cause is not established. Decide whether to accept the member or exclude it from joined series.
+- **CanESM6-0-MR r1i1p1f1 scenario joins.** The December 2021 to January 2022 step is 1.24-1.32 K in the three scenarios, above that historical run's largest December-to-January change (1.11 K). For `scen7-h`, the tropical mean changes by only -0.08 K at the join, so the step is not a tropics-wide offset, and the relative index keeps it (1.33 K). The cause is not established. Decide whether to accept the member or exclude it from joined series.
 
 ## Verification Snippet
 

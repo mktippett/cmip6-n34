@@ -4,7 +4,7 @@ Three parallel pipelines compute the same diagnostics — the Niño 3.4 index an
 
 - **CMIP6 pipeline** (`cmip6_*.py`): multi-model archive on Google Cloud Storage, ~34 models × 8 experiments
 - **CESM2-LE pipeline** (`lens2_*.py`): NCAR Large Ensemble (LENS2) on AWS S3, 100 members × 2 experiments, split into two 50-member forcing variants
-- **CMIP7 pipeline** (`cmip7_*.py`): multi-model archive on ESGF, streamed through a virtual Zarr store; Niño 3.4 only so far
+- **CMIP7 pipeline** (`cmip7_*.py`): multi-model archive on ESGF, streamed through a virtual Zarr store; Niño 3.4 and relative Niño 3.4 so far
 
 The CMIP6 and CESM2-LE pipelines compute:
 - **Niño 3.4 index** — latitude-weighted mean of surface temperature over 190–240°E, 5°S–5°N
@@ -108,7 +108,7 @@ Scalar vars on each file: `forcing_variant`, `experiment`, `source_id="CESM2-LE"
 
 ## CMIP7 pipeline
 
-Source: CMIP7 files on ESGF, found through the ESGF STAC catalogs (`discovery.east.esgf.io`, `discovery.west.esgf.io`), anonymous access. Currently Niño 3.4 only.
+Source: CMIP7 files on ESGF, found through the ESGF STAC catalogs (`discovery.east.esgf.io`, `discovery.west.esgf.io`), anonymous access. Currently Niño 3.4 and relative Niño 3.4 (full run of the latter still to be done).
 
 CMIP7 has no public Zarr copy like the Pangeo CMIP6 one (checked December 2026). The script builds a local **virtual Zarr store** (Icechunk) that holds only references to the ESGF files, then streams the data to compute the index. No global fields are saved, but nearly the full files are transferred.
 
@@ -129,7 +129,9 @@ python cmip7_n34.py --source CanESM6-0-MR            # one or more models
 python cmip7_n34.py --max-members 3                  # first 3 members per experiment
 python cmip7_n34.py --source GFDL-ESM4p5 --connections 1   # GFDL limits request rates
 
-python qc_cmip7_n34.py                               # QC check, including scenario joins
+python cmip7_n34r.py > run_cmip7_n34r.log 2>&1       # relative Niño 3.4; same options
+
+python qc_cmip7_n34.py                               # QC check on n34 files, including scenario joins
 ```
 
 Rerun the same command to retry failures or pick up newly published members; finished members are skipped. Run only one instance at a time, because the local store does not support concurrent writers.
@@ -139,7 +141,10 @@ Rerun the same command to retry failures or pick up newly published members; fin
 `cmip7_n34_data/n34_{institution_id}_{source_id}_{experiment_id}.nc`
 - `n34 (member_id, time)` — Niño 3.4 index, K; with the dataset version, grid and catalog parent label of each member
 
-`cmip7_n34_data/members/` holds one file per member (restart checkpoints), and `cmip7_refs.icechunk/` is the reference store. Both can be regenerated.
+`cmip7_n34r_data/n34r_{institution_id}_{source_id}_{experiment_id}.nc`
+- `n34`, `trop`, `n34r` `(member_id, time)` — K, raw, defined as in the CMIP6 pipeline; same member information
+
+`members/` in each output directory holds one file per member (restart checkpoints), and `cmip7_refs.icechunk/` is the reference store. Both can be regenerated.
 
 When joining `historical` and scenario runs, match the realization number (`r1`, `r2`, ...). Select the historical run up to December 2021 first, because a few runs end later. The catalog's parent labels are unreliable for some models; see `specs/cmip7_n34.md`.
 

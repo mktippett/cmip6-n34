@@ -1,11 +1,12 @@
-# CMIP6 Niño 3.4 and AR6 Regional Averages
+# CMIP6, CMIP7 and CESM2-LE Niño 3.4 and AR6 Regional Averages
 
-Two parallel pipelines compute the same two diagnostics — the Niño 3.4 index and IPCC AR6 regional temperature averages (plus AR6 regional precipitation for CMIP6) — from different model archives:
+Three parallel pipelines compute the same diagnostics — the Niño 3.4 index and IPCC AR6 regional temperature averages (plus AR6 regional precipitation for CMIP6) — from different model archives:
 
 - **CMIP6 pipeline** (`cmip6_*.py`): multi-model archive on Google Cloud Storage, ~34 models × 8 experiments
 - **CESM2-LE pipeline** (`lens2_*.py`): NCAR Large Ensemble (LENS2) on AWS S3, 100 members × 2 experiments, split into two 50-member forcing variants
+- **CMIP7 pipeline** (`cmip7_*.py`): multi-model archive on ESGF, streamed through a virtual Zarr store; Niño 3.4 only so far
 
-Both pipelines compute:
+The CMIP6 and CESM2-LE pipelines compute:
 - **Niño 3.4 index** — latitude-weighted mean of surface temperature over 190–240°E, 5°S–5°N
 - **Relative Niño 3.4 index** — Niño 3.4 minus the tropical-mean (20°S–20°N, ocean-only) surface temperature, raw and unscaled (no climatology removed, no variance rescaling)
 - **IPCC AR6 regional averages** — latitude-weighted means over all 58 AR6 WGI reference regions (46 land + 12 ocean)
@@ -14,7 +15,7 @@ Both pipelines compute:
 
 ## CMIP6 pipeline
 
-Source: Pangeo CMIP6 catalog on Google Cloud (`gs://cmip6-pds`), anonymous access.
+Source: Pangeo CMIP6 catalog on Google Cloud (`gs://cmip6`), anonymous access.
 
 Variables: `ts` (Amon) for Niño 3.4; `tas` and `pr` (Amon) for AR6 regions.
 
@@ -105,9 +106,48 @@ Scalar vars on each file: `forcing_variant`, `experiment`, `source_id="CESM2-LE"
 
 ---
 
+## CMIP7 pipeline
+
+Source: CMIP7 files on ESGF, found through the ESGF STAC catalogs (`discovery.east.esgf.io`, `discovery.west.esgf.io`), anonymous access. Currently Niño 3.4 only.
+
+CMIP7 has no public Zarr copy like the Pangeo CMIP6 one (checked December 2026). The script builds a local **virtual Zarr store** (Icechunk) that holds only references to the ESGF files, then streams the data to compute the index. No global fields are saved, but nearly the full files are transferred.
+
+Variable: `ts_tavg-u-hxy-u`, the CMIP7 equivalent of `ts` (Amon).
+
+Experiments (concentration-driven runs only): `historical`, `piControl`, `1pctCO2`, `abrupt-4xCO2`, `scen7-h`, `scen7-m`, `scen7-vl`. CMIP7 is still being published, so each model is processed with whatever it has.
+
+### Usage
+
+These scripts need their own environment, with pinned package versions:
+
+```bash
+conda env create -f environment-cmip7.yml
+conda activate cmip7-arco
+
+python cmip7_n34.py > run_cmip7_n34.log 2>&1         # all models
+python cmip7_n34.py --source CanESM6-0-MR            # one or more models
+python cmip7_n34.py --max-members 3                  # first 3 members per experiment
+python cmip7_n34.py --source GFDL-ESM4p5 --connections 1   # GFDL limits request rates
+
+python qc_cmip7_n34.py                               # QC check, including scenario joins
+```
+
+Rerun the same command to retry failures or pick up newly published members; finished members are skipped. Run only one instance at a time, because the local store does not support concurrent writers.
+
+### Output
+
+`cmip7_n34_data/n34_{institution_id}_{source_id}_{experiment_id}.nc`
+- `n34 (member_id, time)` — Niño 3.4 index, K; with the dataset version, grid and catalog parent label of each member
+
+`cmip7_n34_data/members/` holds one file per member (restart checkpoints), and `cmip7_refs.icechunk/` is the reference store. Both can be regenerated.
+
+When joining `historical` and scenario runs, match the realization number (`r1`, `r2`, ...). Select the historical run up to December 2021 first, because a few runs end later. The catalog's parent labels are unreliable for some models; see `specs/cmip7_n34.md`.
+
+---
+
 ## Common conventions
 
-Both pipelines share these design conventions (see `specs/` for full details):
+The CMIP6 and CESM2-LE pipelines share these design conventions (see `specs/` for full details; for CMIP7 differences see `specs/cmip7_n34.md`):
 
 - **Variable split:** surface temperature (`ts`/`TS`) for Niño 3.4; 2 m air temperature (`tas`/`TREFHT`) for AR6 regions — to match the ATLAS precomputed reference dataset.
 - **Relative Niño 3.4 index (`n34r`):** Niño 3.4 minus the tropical-mean (20°S–20°N, all longitudes, ocean-only via `regionmask` land mask) surface temperature — removes the tropics-wide warming trend to isolate ENSO variability (van Oldenborgh et al. 2021; L'Heureux, Tippett et al. 2024). Output is **raw and unscaled**: no climatology/anomaly removal, no variance-matching rescaling — deliberately, so downstream work can explore alternative base periods and scalings from the same raw quantities. See `specs/cmip6_n34r.md` for the full derivation, including measured evidence for using `ts` + an ocean mask instead of `tos`.

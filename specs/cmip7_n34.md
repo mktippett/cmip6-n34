@@ -1,0 +1,100 @@
+# Spec: cmip7_n34.py (with cmip7_utils.py)
+
+## 1. Purpose
+
+Extract the Niño 3.4 index, the area-averaged surface temperature (`ts`) over
+5°S-5°N, 170°W-120°W, from CMIP7 monthly output on ESGF. The definition is the one
+used for CMIP6 (`specs/cmip6_n34.md`). Global data are streamed through a local
+virtual Zarr store and are not saved.
+
+## 2. Inputs
+
+| File / source | Relevant fields | Filters applied |
+|---|---|---|
+| ESGF STAC catalogs `discovery.east.esgf.io`, `discovery.west.esgf.io`, collection `CMIP7` | `cmip7:institution_id`, `source_id`, `experiment_id`, `variant_label`, `grid_label`, `parent_*`; `version`, `latest`, `retracted`; asset URLs | `variable_branded_name == ts_tavg-u-hxy-u`, `frequency == mon`, `region == glb`; current, unretracted versions; experiments in `EXPERIMENTS` |
+| NetCDF files on ESGF data nodes (HTTPS) | `ts(time, lat, lon)`, K; time bounds | Read by byte range through the store |
+| CLI | `--source`, `--experiment`, `--member`, `--max-members` | Optional restrictions |
+| CLI | `--connections`, `--time-limit` | Read settings; see section 5 |
+
+Environment: `cmip7-arco` (`environment-cmip7.yml`).
+
+## 3. Outputs
+
+| File | Contents | Format |
+|---|---|---|
+| `cmip7_n34_data/n34_{institution_id}_{source_id}_{experiment_id}.nc` | `n34(member_id, time)`, K. Per-member coordinates: `parent_experiment_id`, `parent_member_id`, `grid_label`, `version`, `dataset_id`. Scalars: `experiment_id`, `source_id`, `institution_id` | NetCDF, zlib |
+| `cmip7_n34_data/members/*.nc` | One member each; the checkpoint for restarts | NetCDF, zlib |
+| `cmip7_refs.icechunk/` | References only: `{source}/{experiment}/{member}/{branded name}/{grid}/v{version}/part{NNNN}` | Icechunk, format v2 |
+| `NOTES.md` | Run summary (default output directory only) | markdown |
+
+## 4. Algorithm
+
+1. Search both catalogs and merge by dataset ID. If either fails after 3 attempts, stop.
+2. Remove a dataset if either catalog marks it retracted or not latest; keep the highest version.
+3. Remove the grids in `UNSTRUCTURED_GRIDS`, then keep one grid per model: the one with the most datasets over `EXPERIMENTS` (ties: first label alphabetically).
+4. For each model and experiment, process members that have no checkpoint file, in numerical order:
+   1. Read each file's header with VirtualiZarr and store the chunk references, one group per file, one commit per member. `time`, its bounds, `lat` and `lon` are stored as real values.
+   2. Open the groups lazily. Require a regular lat/lon grid, units of K, time labels in the same month as the start of their time bounds, and equal coordinates across files (within 1e-3°).
+   3. Replace dates by no-leap dates on day 15 of the same month, concatenate the files in time, and convert longitude to 0-360° if needed.
+   4. Drop the member if any month is missing or repeated.
+   5. `n34_average` (from `cmip6_utils.py`): mean over 190-240°E, 5°S-5°N with weights cos(latitude).
+   6. Drop the member if any value is NaN. Otherwise save the checkpoint.
+5. Combine all checkpointed members that are current in the catalog into the model/experiment file. Rewrite it only if its list of dataset IDs changed.
+
+## 5. Constants & Scientific Rationale
+
+| Name | Value | Why |
+|---|---|---|
+| Niño 3.4 box, weighting, calendar | as in `cmip6_n34.py` | Comparable with the CMIP6 index |
+| `BRANDED_NAME` | `ts_tavg-u-hxy-u` | CMIP7 equivalent of `Amon.ts`. `variable_id == ts` alone also matches sea-ice-only (`-si`) and ice-sheet (`-is`) versions |
+| `EXPERIMENTS` | `historical`, `piControl`, `1pctCO2`, `abrupt-4xCO2`, `scen7-h`, `scen7-m`, `scen7-vl` | Concentration-driven runs, the closest to the CMIP6 set. Other concentration-driven scenarios had no `ts` datasets on 2026-12-19, apart from extensions |
+| Model requirement | none | CMIP7 is still being published; the CMIP6 all-experiments rule would exclude most models |
+| `UNSTRUCTURED_GRIDS` | (`IPSL-CM7A`, `g243`) | `g243` has a single `cell` dimension; the same run is also published on `g245`, a regular 135 × 270 grid. The tie rule alone would pick `g243` |
+| Coordinate tolerance | 1e-3° | Allows rounding differences between files, far below any grid spacing |
+| `--connections` | 8; use 1 for GFDL-ESM4p5 | Engineering choice to limit load on the data nodes. See the GFDL entry in section 6 |
+| `--time-limit` | 900 s, 3 attempts | Engineering choice so that a stalled server cannot block a run |
+| Pinned package versions | `environment-cmip7.yml` | Versions tested 2026-12-19; Icechunk's interface differs between 2.0.6 and 2.5.0 |
+
+## 6. Edge Cases & Error Handling
+
+- **One group per file.** Files cannot be joined into one virtual array unless each file's length is a multiple of its time chunk (e.g. 612 months in chunks of 16). `open_member` joins them.
+- **Network volume.** Tested files have chunks covering the whole globe, so the Niño 3.4 box costs almost the full file in transfer. Recomputing streams it again.
+- **No checksum.** Byte-range reads cannot use the catalog's whole-file checksums. Icechunk records when the references were made, to detect files changed later.
+- **Dropped vs. failed.** Dropped = incomplete published data. Failed = network or format problem; the exit code is 1. Both are retried on the next run.
+- **GFDL limits request rates.** Its server returned 503 errors after about 95 requests in quick succession, with 8 and with 2 connections (2026-12-19). GFDL-ESM4p5 has many small files, so it exceeds this. `--connections 1` completed both runs. The setting is not automatic: run GFDL-ESM4p5 separately.
+- **Do not join runs by `parent_member_id` alone.** It is copied from the catalog, and some values are doubtful (2026-12-19): UKESM1-3-LL scenarios r1, r3 and r4 name `f1` historical runs that are not published (the published ones are `f2`), and FGOALS-g3-5 scenarios r1 to r6 all name r1i1p1f1 (r7 to r12 name their own number). In the pilot, matching by realization number gave small steps at the join (UKESM1-3-LL at most 0.23 K, against 0.8-3.3 K from other members). For FGOALS-g3-5 r1 the index alone does not settle the parent. `member_id` cannot be matched exactly either, because the `f` index can change.
+- **Historical runs can end after 2021-12.** UKESM1-3-LL r4i1p1f2 ends 2022-02 and CAS-ESM2-1-CSM r1 ends 2022-11 (an incomplete year). The output keeps every published month; select `time` up to 2021-12 before joining a scenario.
+- **Members of different length** are padded with NaN in the combined file; use `dropna("time")` per member.
+- **New versions** get a new checkpoint and group; the old ones remain on disk but are not used.
+- **One process at a time.** A local Icechunk store does not support concurrent commits.
+- **`pangeo-2025` cannot read the store.** Its xarray (2025.3.1) fails on Zarr v3 `_FillValue` attributes with its zarr (3.2.1).
+
+## 7. Synchronization Log
+
+| Date | Code change | Spec updated |
+|---|---|---|
+| 2026-12-19 | Initial version | Spec created |
+| 2026-12-19 | `UNSTRUCTURED_GRIDS` excluded in `select_grid`; longer error messages | Sections 4-6; GFDL request limit, historical end dates and parent labels from the full run |
+
+## Open items
+
+- **UKCM2a-0-HH is not processed** (about 37 GB of transfer). Decide whether to include it. A run without `--source` would start it.
+- **CanESM6-0-MR r1i1p1f1 scenario joins.** The December 2021 to January 2022 step is 1.24-1.32 K in the three scenarios, above that historical run's largest December-to-January change (1.11 K). The cause is not established. Decide whether to accept the member or exclude it from joined series.
+
+## Verification Snippet
+
+Run `python qc_cmip7_n34.py` for the full checks (range, variance, missing months, historical-to-scenario join). Smoke test:
+
+```python
+import xarray as xr
+from pathlib import Path
+
+files = sorted(Path("cmip7_n34_data").glob("n34_*.nc"))
+assert files, "no output files"
+for f in files:
+    ds = xr.open_dataset(f, decode_times=xr.coders.CFDatetimeCoder(use_cftime=True))
+    assert set(ds.n34.dims) == {"member_id", "time"}
+    assert bool(ds.n34.notnull().any("time").all()), f"{f.name}: empty member"
+    assert 250 < float(ds.n34.min()) and float(ds.n34.max()) < 315, f.name
+print(f"OK: {len(files)} files")
+```

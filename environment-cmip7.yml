@@ -1,0 +1,25 @@
+# Environment for the CMIP7 scripts: builds and reads the virtual Zarr (Icechunk) store.
+# Icechunk and VirtualiZarr change quickly, so the tested versions are pinned.
+# conda env create -f environment-cmip7.yml
+name: cmip7-arco
+channels:
+  - conda-forge
+dependencies:
+  - python=3.13
+  - pip
+  - pip:
+      - icechunk==2.5.0
+      - virtualizarr==2.7.1
+      - xarray==2026.7.0
+      - zarr==3.4.2
+      - obstore==0.12.1
+      - obspec-utils==0.9.0
+      - pystac-client==0.9.1
+      - regionmask==0.13.0
+      - h5netcdf
+      - h5py
+      - dask
+      - cftime
+      - pandas
+      - aiohttp
+      - requests

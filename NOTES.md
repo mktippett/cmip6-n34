@@ -1,5 +1,30 @@
 # Project Notes
 
+## 2026-12-19 — cmip7_n34.py
+- Git: 95ec6df  |  Written: 2  |  Skipped (existed): 0
+- Dropped (NaN): 0
+- No members: 0
+
+## 2026-12-19 — cmip7_n34.py
+- Git: 95ec6df  |  Written: 1  |  Skipped (existed): 0
+- Dropped (NaN): 0
+- No members: 0
+
+## 2026-12-19 — cmip7_n34.py (2 failed)
+- Git: 95ec6df  |  Written: 0  |  Skipped (existed): 0
+- Dropped (NaN): 0
+- No members: NOAA-GFDL GFDL-ESM4p5 historical, NOAA-GFDL GFDL-ESM4p5 piControl
+
+## 2026-12-19 — cmip7_n34.py (3 failed)
+- Git: 95ec6df  |  Written: 38  |  Skipped (existed): 8
+- Dropped (NaN): 0
+- No members: IPSL IPSL-CM7A 1pctCO2, NOAA-GFDL GFDL-ESM4p5 historical, NOAA-GFDL GFDL-ESM4p5 piControl
+
+## 2026-12-19 — cmip7_n34.py --max-members 3
+- Git: 95ec6df  |  Written: 18  |  Skipped (existed): 0
+- Dropped (NaN): 0
+- No members: 0
+
 ## 2026-12-18 — cmip6_ar6.py --variable pr
 - Git: 6f87d07  |  Written: 271  |  Skipped (existed): 0
 - Dropped (NaN): 0

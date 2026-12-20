@@ -1,5 +1,50 @@
 # Project Notes
 
+## 2026-12-20 — cmip7_ar6.py --variable pr (1 failed)
+- Git: 41a63dd  |  Written: 0  |  Skipped (existed): 0
+- Dropped (NaN): 0
+- No members: ACCESS-Consortium ACCESS-ESM1-6 piControl
+
+## 2026-12-20 — cmip7_ar6.py --variable pr (1 failed)
+- Git: 41a63dd  |  Written: 0  |  Skipped (existed): 0
+- Dropped (NaN): 0
+- No members: ACCESS-Consortium ACCESS-ESM1-6 piControl
+
+## 2026-12-20 — cmip7_ar6.py --variable pr
+- Git: 41a63dd  |  Written: 1  |  Skipped (existed): 0
+- Dropped (NaN): 0
+- No members: 0
+
+## 2026-12-20 — cmip7_ar6.py --variable pr (1 failed)
+- Git: 41a63dd  |  Written: 0  |  Skipped (existed): 0
+- Dropped (NaN): 0
+- No members: ACCESS-Consortium ACCESS-ESM1-6 piControl
+
+## 2026-12-20 — cmip7_ar6.py --variable pr
+- Git: 41a63dd  |  Written: 1  |  Skipped (existed): 0
+- Dropped (NaN): 0
+- No members: 0
+
+## 2026-12-20 — cmip7_ar6.py --variable tas
+- Git: 41a63dd  |  Written: 1  |  Skipped (existed): 0
+- Dropped (NaN): 0
+- No members: 0
+
+## 2026-12-20 — cmip7_ar6.py --variable tas
+- Git: 41a63dd  |  Written: 1  |  Skipped (existed): 0
+- Dropped (NaN): 0
+- No members: 0
+
+## 2026-12-20 — cmip7_ar6.py --variable pr (4 failed)
+- Git: 41a63dd  |  Written: 48  |  Skipped (existed): 0
+- Dropped (NaN): 0
+- No members: ACCESS-Consortium ACCESS-ESM1-6 piControl
+
+## 2026-12-19 — cmip7_ar6.py --variable tas (2 failed)
+- Git: 41a63dd  |  Written: 48  |  Skipped (existed): 0
+- Dropped (NaN): 0
+- No members: CNRM-CERFACS CNRM-ESM2-1e historical, UKNCSP UKCM2-0-LL abrupt-4xCO2
+
 ## 2026-12-19 — cmip7_n34r.py (2 failed)
 - Git: 91d313a  |  Written: 0  |  Skipped (existed): 0
 - Dropped (NaN): 0

@@ -69,7 +69,7 @@ download path was tested on r1 of UKESM1-3-LL and CanESM6-0-MR, `historical` and
 
 ## Open items
 
-- **Full runs in progress (started 2026-12-19).** `tas` for 12 models, then `pr` for 11. Check the logs for failed members, rerun those, then run the snippet below. One failure so far: CNRM-ESM2-1e `historical` r2i1p1f1 `tas` (timed out).
+- **One `pr` member is missing: ACCESS-ESM1-6 `piControl` r1i1p1f1.** The full runs (2026-12-19 to 12-20) otherwise finished: `tas` 283 of 283 members (12 models, 50 files), `pr` 284 of 285 (11 models, 48 files), none dropped, and all files pass the snippet below. This member failed in the full run and in three retries with 8, 2 and 1 connections, at a different file each time: closed connections, then a 503 from the NCI server. Retry later with `--variable pr --source ACCESS-ESM1-6 --experiment piControl --connections 2`. If it still fails, see the retry item in `specs/cmip7_n34.md`.
 - **GFDL-ESM4p5 left out** because its server was refusing connections. Run it separately with `--connections 1` for both variables.
 - **UKCM2a-0-HH left out** because of its size; same decision as in `specs/cmip7_n34.md`.
 - **No QC script.** The snippet checks only structure, missing data and broad ranges. Decide whether more is needed, e.g. a units check per model like the one that found the CMIP6 MCM-UA-1-0 `pr` error.

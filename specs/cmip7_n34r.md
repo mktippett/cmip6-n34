@@ -57,7 +57,8 @@ assembly are in `cmip7_utils.run` (`specs/cmip7_n34.md`, section 4). For each me
 
 ## Open items
 
-- **The full run has not been done.** `cmip7_n34r_data/` does not exist yet. Before starting, decide whether to add other `ts` indices (e.g. Niño 3, Niño 4, global mean), because adding them later means another full transfer.
+- **GFDL-ESM4p5 is missing.** The full run (2026-12-19) computed all 281 members of the other 11 models with none failed or dropped, and all 48 files pass the snippet below. GFDL-ESM4p5 `historical` and `piControl` failed because its server refused connections. Retry with `--source GFDL-ESM4p5 --connections 1`.
+- **UKCM2a-0-HH was left out**, as for `cmip7_n34.py`.
 - **No QC script for these files.** `qc_cmip7_n34.py` checks only `n34`. Decide whether to extend it or add a separate script with the bounds in `qc_n34r.py`.
 
 ## Verification Snippet

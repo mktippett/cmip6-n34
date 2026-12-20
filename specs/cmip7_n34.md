@@ -6,7 +6,7 @@ Extract the Niño 3.4 index, the area-averaged surface temperature (`ts`) over
 5°S-5°N, 170°W-120°W, from CMIP7 monthly output on ESGF. The definition is the one
 used for CMIP6 (`specs/cmip6_n34.md`). Global data are streamed through a local
 virtual Zarr store and are not saved. The steps other than the average itself are in
-`cmip7_utils.run`, which `cmip7_n34r.py` also uses.
+`cmip7_utils.run`, which `cmip7_n34r.py` and `cmip7_ar6.py` also use.
 
 ## 2. Inputs
 
@@ -80,6 +80,7 @@ Environment: `cmip7-arco` (`environment-cmip7.yml`).
 
 ## Open items
 
+- **`cmip7_n34_data/` lacks four ICON-XPP-1-1 members** published after its run: `scen7-h` r2 and r4, `scen7-m` r2 and r3. Rerun with `--source ICON-XPP-1-1`, or take `n34` from `cmip7_n34r_data/`, which has them.
 - **UKCM2a-0-HH is not processed** (about 37 GB of transfer). Decide whether to include it. A run without `--source` would start it.
 - **CanESM6-0-MR r1i1p1f1 scenario joins.** The December 2021 to January 2022 step is 1.24-1.32 K in the three scenarios, above that historical run's largest December-to-January change (1.11 K). For `scen7-h`, the tropical mean changes by only -0.08 K at the join, so the step is not a tropics-wide offset, and the relative index keeps it (1.33 K). The cause is not established. Decide whether to accept the member or exclude it from joined series.
 

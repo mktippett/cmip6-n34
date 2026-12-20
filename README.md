@@ -1,10 +1,10 @@
 # CMIP6, CMIP7 and CESM2-LE Niño 3.4 and AR6 Regional Averages
 
-Three parallel pipelines compute the same diagnostics — the Niño 3.4 index and IPCC AR6 regional temperature averages (plus AR6 regional precipitation for CMIP6) — from different model archives:
+Three parallel pipelines compute the same diagnostics — the Niño 3.4 index and IPCC AR6 regional temperature averages (plus AR6 regional precipitation for CMIP6 and CMIP7) — from different model archives:
 
 - **CMIP6 pipeline** (`cmip6_*.py`): multi-model archive on Google Cloud Storage, ~34 models × 8 experiments
 - **CESM2-LE pipeline** (`lens2_*.py`): NCAR Large Ensemble (LENS2) on AWS S3, 100 members × 2 experiments, split into two 50-member forcing variants
-- **CMIP7 pipeline** (`cmip7_*.py`): multi-model archive on ESGF, streamed through a virtual Zarr store; Niño 3.4 and relative Niño 3.4 so far
+- **CMIP7 pipeline** (`cmip7_*.py`): multi-model archive on ESGF, streamed through a virtual Zarr store
 
 The CMIP6 and CESM2-LE pipelines compute:
 - **Niño 3.4 index** — latitude-weighted mean of surface temperature over 190–240°E, 5°S–5°N
@@ -108,11 +108,11 @@ Scalar vars on each file: `forcing_variant`, `experiment`, `source_id="CESM2-LE"
 
 ## CMIP7 pipeline
 
-Source: CMIP7 files on ESGF, found through the ESGF STAC catalogs (`discovery.east.esgf.io`, `discovery.west.esgf.io`), anonymous access. Currently Niño 3.4 and relative Niño 3.4 (full run of the latter still to be done).
+Source: CMIP7 files on ESGF, found through the ESGF STAC catalogs (`discovery.east.esgf.io`, `discovery.west.esgf.io`), anonymous access. Computes Niño 3.4, relative Niño 3.4, and AR6 regional averages of `tas` and `pr` (with global means).
 
 CMIP7 has no public Zarr copy like the Pangeo CMIP6 one (checked December 2026). The script builds a local **virtual Zarr store** (Icechunk) that holds only references to the ESGF files, then streams the data to compute the index. No global fields are saved, but nearly the full files are transferred.
 
-Variable: `ts_tavg-u-hxy-u`, the CMIP7 equivalent of `ts` (Amon).
+Variables: `ts_tavg-u-hxy-u` for Niño 3.4; `tas_tavg-h2m-hxy-u` and `pr_tavg-u-hxy-u` for AR6 regions. These are the CMIP7 equivalents of `ts`, `tas` and `pr` (Amon).
 
 Experiments (concentration-driven runs only): `historical`, `piControl`, `1pctCO2`, `abrupt-4xCO2`, `scen7-h`, `scen7-m`, `scen7-vl`. CMIP7 is still being published, so each model is processed with whatever it has.
 
@@ -130,6 +130,8 @@ python cmip7_n34.py --max-members 3                  # first 3 members per exper
 python cmip7_n34.py --source GFDL-ESM4p5 --connections 1   # GFDL limits request rates
 
 python cmip7_n34r.py > run_cmip7_n34r.log 2>&1       # relative Niño 3.4; same options
+python cmip7_ar6.py > run_cmip7_ar6.log 2>&1         # AR6 regions, tas (default); same options
+python cmip7_ar6.py --variable pr > run_cmip7_ar6_pr.log 2>&1
 
 python qc_cmip7_n34.py                               # QC check on n34 files, including scenario joins
 ```
@@ -143,6 +145,12 @@ Rerun the same command to retry failures or pick up newly published members; fin
 
 `cmip7_n34r_data/n34r_{institution_id}_{source_id}_{experiment_id}.nc`
 - `n34`, `trop`, `n34r` `(member_id, time)` — K, raw, defined as in the CMIP6 pipeline; same member information
+
+`cmip7_ar6_data/ar6_{institution_id}_{source_id}_{experiment_id}.nc`
+- `tas (member_id, time, region)` and `tas_global (member_id, time)` — K; `abbrevs` and `names` non-dim coords
+
+`cmip7_ar6_pr_data/ar6_pr_{institution_id}_{source_id}_{experiment_id}.nc`
+- `pr` and `pr_global`, same layout — kg m⁻² s⁻¹ (×86400 for mm/day)
 
 `members/` in each output directory holds one file per member (restart checkpoints), and `cmip7_refs.icechunk/` is the reference store. Both can be regenerated.
 

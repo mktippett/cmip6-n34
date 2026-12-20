@@ -1,5 +1,15 @@
 # Project Notes
 
+## 2026-12-19 — cmip7_n34r.py (2 failed)
+- Git: 91d313a  |  Written: 0  |  Skipped (existed): 0
+- Dropped (NaN): 0
+- No members: NOAA-GFDL GFDL-ESM4p5 historical, NOAA-GFDL GFDL-ESM4p5 piControl
+
+## 2026-12-19 — cmip7_n34r.py
+- Git: 91d313a  |  Written: 48  |  Skipped (existed): 0
+- Dropped (NaN): 0
+- No members: 0
+
 ## 2026-12-19 — cmip7_n34.py
 - Git: 95ec6df  |  Written: 2  |  Skipped (existed): 0
 - Dropped (NaN): 0

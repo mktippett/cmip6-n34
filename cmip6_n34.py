@@ -5,25 +5,16 @@
 
 from pathlib import Path
 import argparse
-import numpy as np
 import xarray as xr
 import pandas as pd
 
 from cmip6_utils import (
     REQUIRED_EXPERIMENTS, COMP,
-    get_valid_pairs, open_member, append_run_summary,
+    get_valid_pairs, open_member, append_run_summary, n34_average,
 )
 
 N34_DIR = Path(__file__).parent / "n34_data"
 N34_DIR.mkdir(exist_ok=True)
-
-
-def n34_average(x):
-    x = x.sortby("lat")
-    weights = np.cos(np.deg2rad(x.lat))
-    y = x.sel(lon=slice(190, 240)).sel(lat=slice(-5, 5)).weighted(weights).mean(["lon", "lat"])
-    y.attrs = x.attrs.copy()
-    return y
 
 
 parser = argparse.ArgumentParser()

@@ -80,6 +80,7 @@ Environment: `cmip7-arco` (`environment-cmip7.yml`).
 
 ## Open items
 
+- **Withdrawn runs.** If all members of a model/experiment are retracted, its old combined file stays on disk. Decide whether a run should report or remove such files.
 - **Retries restart the whole member.** If a connection error persists through the 3 read attempts, the member fails, and each attempt streams it from the start. Long runs in many files are the most exposed (ACCESS-ESM1-6 `piControl` `pr`, 2026-12-20; possibly GFDL-ESM4p5). Decide whether `cmip7_utils.py` should read in time segments and retry only the failed segment; check that output stays identical.
 - **`cmip7_n34_data/` lacks four ICON-XPP-1-1 members** published after its run: `scen7-h` r2 and r4, `scen7-m` r2 and r3. Rerun with `--source ICON-XPP-1-1`, or take `n34` from `cmip7_n34r_data/`, which has them.
 - **UKCM2a-0-HH is not processed** (about 37 GB of transfer). Decide whether to include it. A run without `--source` would start it.

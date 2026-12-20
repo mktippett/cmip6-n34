@@ -77,6 +77,7 @@ identical. Only the data-access layer differs (AWS S3 zarr vs. GCS catalog).
 |------|-------------|--------------|
 | 2026-06-26 | Script created | Spec created (reflects initial code) |
 | 2026-06-26 | First run completed (all 4 stores, 0 dropped) | Confirmed: cmip6 members use `p1f1` suffix, smbb members use `p1f2`; historical=1980 steps, ssp370=1032 steps |
+| 2026-12-20 | Strict coordinate matching in `cmip6_utils.py`; `n34_average` computes its weights on the selected box and is now imported from there instead of a local copy. Output unchanged | This row |
 
 ## Verification Snippet
 

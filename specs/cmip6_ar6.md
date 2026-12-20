@@ -76,7 +76,9 @@ NetCDF per model/experiment, for regional climate-change diagnostics and (for
 
 ## 6. Edge Cases & Error Handling
 
-- **Mask/weights are rebuilt for every member**, never cached across a model. Members' stores can encode `lat`/`lon` slightly differently (8e-6 deg between EC-Earth3 historical r1 and r2); `xr.dot` aligns by label, so a mask from another member would silently give all-NaN output. Cost <0.1 s per member. The `ar6_data/` (`tas`) archive predates this fix but has 0 dropped members; an MCM-UA-1-0 `tas` rerun with the new code was identical in all 8 experiments.
+- **Mask/weights are rebuilt for every member**, never cached across a model. Members' stores can encode `lat`/`lon` slightly differently, and xarray's default keeps only matching labels, so a mask from another member silently drops grid rows. Depending on how many match, the result is zeros or plausible wrong values, and the NaN check does not see either. Cost of rebuilding <0.1 s per member.
+- **Mismatched grids raise an error.** `cmip6_utils.py` sets `arithmetic_join="exact"` for every script that imports it (2026-12-20).
+- **The error was real in `tas` for EC-Earth3 and EC-Earth3-Veg** (files made 2026-06-11, before the per-member mask). Of 387 members, 33 were 0 K everywhere (latitudes differ by up to 8e-6°) and 307 lacked the rows at ±84.6° (differences of 1e-13°): mean error -9.6 K in ARO, -4.6 K in EAN, -3.2 K in GIC, -0.1 K in NEN, largest monthly error 10.7 K. All 16 files were regenerated on 2026-12-20 and every member agrees with a one-month recomputation. The other 32 models' coordinates match exactly; `pr` was made with the per-member mask.
 - **Ragged member records**: members of one file can cover different periods; `xr.concat` takes the union of times and pads with NaN (41 of 271 `pr` files are >1% NaN, up to 90% for IPSL-CM6A-LR abrupt-4xCO2). Members are NaN-free before concatenation, so these NaN are padding only. Choose a common period before averaging across members.
 - **All-or-nothing NaN drop**: any NaN anywhere in a member's `(time, region)` array drops the *entire member* (no partial/per-region masking), logged in `dropped_members`.
 - **Zero-member experiments**: recorded in `skipped_experiments`; no output file written — restart logic will re-attempt these on a future run (only existing-file experiments are skipped).
@@ -91,6 +93,7 @@ NetCDF per model/experiment, for regional climate-change diagnostics and (for
 | 2026-06-12 | — | Spec created (initial); reflects code as of commit `2538d4c` |
 
 | 2026-12-19 | Added `--variable {tas,pr}` with `ar6_pr_data/` output; `EXTRA_STORES` and `EXCLUDED_DATA`; mask and weights rebuilt per member; restart check moved before download; `units` attribute written | §1–§6; added `pr` validation, open item and `pr` snippet |
+| 2026-12-20 | No change in this script; strict coordinate matching in `cmip6_utils.py`. EC-Earth3 and EC-Earth3-Veg `tas` regenerated | §6 mask entry corrected; open items |
 
 ## `pr` validation (2026-12-18)
 
@@ -104,8 +107,10 @@ regions, 1,392 common months; those ATLAS files have no 1901-1949):
 
 Full run: 271 files, 34 models, 1,982 members, 0 dropped.
 
-## Open item
+## Open items
 
+- **Old EC-Earth files are in `ar6_data_ecearth_bad/`**, and `ar6_data_46region_backup/` has the same error. Neither is used by any script. Decide whether to delete them.
+- **Compression is not applied.** `ds_out.encoding.update(COMP)` has no effect; it must be set per variable, as in `cmip6_n34r.py`. Also in `cmip6_n34.py`. Values are unaffected.
 - **NorESM2-LM ssp585 `pr` erratum text unknown.** Issue
   `45162463-ed81-3cf2-810f-90339d5b3916`: `errata.es-doc.org` did not resolve and
   `errata.ipsl.fr` does not hold the issue (2026-12-18). Decide whether to keep

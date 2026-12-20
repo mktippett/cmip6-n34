@@ -28,6 +28,7 @@ python cmip6_n34.py > run_n34.log 2>&1
 python cmip6_n34r.py > run_n34r.log 2>&1
 python cmip6_ar6.py > run_ar6.log 2>&1                    # tas (default)
 python cmip6_ar6.py --variable pr > run_ar6_pr.log 2>&1   # precipitation
+python cmip6_tas_global.py > run_tas_global.log 2>&1      # global-mean tas, from ar6_data/
 
 # Restrict to one institution or model (restarts / testing)
 python cmip6_n34.py --institution NCAR
@@ -36,6 +37,8 @@ python cmip6_ar6.py --institution EC-Earth-Consortium --source EC-Earth3
 
 python qc_n34.py                          # QC check on n34 files
 python qc_n34r.py                         # QC check on n34r files
+python qc_ar6.py ar6_data                 # QC check on any AR6 directory (also LENS2, CMIP7)
+python qc_ar6.py ar6_data --recompute     # also recompute one month per member (CMIP6 only)
 python test_ar6.py                        # validate AR6 output against ATLAS
 python compare_outputs.py n34_data/ /tmp/ # diff two output directories
 ```
@@ -54,6 +57,11 @@ python compare_outputs.py n34_data/ /tmp/ # diff two output directories
 `ar6_pr_data/ar6_pr_{institution_id}_{source_id}_{experiment_id}.nc`
 - `pr (member_id, time, region)` — precipitation, kg m⁻² s⁻¹ (×86400 for mm/day); same coords
 - MCM-UA-1-0 `1pctCO2` is excluded (units error in the published data); NorESM2-LM `ssp585` is included but carries an unresolved Pangeo erratum flag — see `specs/cmip6_ar6.md`
+
+`tas_global_data/tas_global_{institution_id}_{source_id}_{experiment_id}.nc`
+- `tas_global (member_id, time)` — global-mean 2 m temperature, K, rebuilt from the AR6 regional averages (within 0.0021 K of the direct mean)
+
+`ar6_data/` files for EC-Earth3 and EC-Earth3-Veg made before 2026-12-20 are wrong and should be replaced; see `specs/cmip6_ar6.md`, section 6.
 
 Members in one file can cover different periods; shorter records are padded with NaN.
 
@@ -166,6 +174,7 @@ The CMIP6 and CESM2-LE pipelines share these design conventions (see `specs/` fo
 - **Relative Niño 3.4 index (`n34r`):** Niño 3.4 minus the tropical-mean (20°S–20°N, all longitudes, ocean-only via `regionmask` land mask) surface temperature — removes the tropics-wide warming trend to isolate ENSO variability (van Oldenborgh et al. 2021; L'Heureux, Tippett et al. 2024). Output is **raw and unscaled**: no climatology/anomaly removal, no variance-matching rescaling — deliberately, so downstream work can explore alternative base periods and scalings from the same raw quantities. See `specs/cmip6_n34r.md` for the full derivation, including measured evidence for using `ts` + an ocean mask instead of `tos`.
 - **AR6 regions:** `regionmask.defined_regions.ar6.all` — 58 WGI reference regions (46 land + 12 ocean), latitude-weighted.
 - **NaN handling:** any NaN in a member's output drops that member entirely (no partial output); dropped members are listed in the run log and `NOTES.md`.
+- **Grid matching:** arithmetic on fields, masks or weights with different coordinates raises an error (`cmip6_utils.py`).
 - **Restarts:** existing output files are skipped; re-run with `--institution`/`--source` (CMIP6) or `--variant`/`--experiment` (LENS2) after deleting the target file.
 - **Atomic writes:** output is written to `<filename>.tmp` first, then renamed — no corrupt partial files on failure.
 - **QC thresholds:** range 250–315 K, standard deviation ≥ 0.1 K.

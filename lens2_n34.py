@@ -16,33 +16,15 @@ Experiments: historical (1850–2014), ssp370 (2015–2100).
 
 from pathlib import Path
 import argparse
-import numpy as np
 import xarray as xr
 
 from lens2_utils import (
     EXPERIMENTS, FORCING_VARIANTS, COMP,
-    open_lens2, append_run_summary,
+    open_lens2, append_run_summary, n34_average,
 )
 
 N34_DIR = Path(__file__).parent / "lens2_n34_data"
 N34_DIR.mkdir(exist_ok=True)
-
-
-def n34_average(x: xr.DataArray) -> xr.DataArray:
-    """Cosine-latitude-weighted mean over the Niño 3.4 box (190–240°E, 5°S–5°N).
-
-    Identical to cmip6_n34.py:n34_average; lon in 0–360 convention.
-    """
-    x = x.sortby("lat")
-    weights = np.cos(np.deg2rad(x.lat))
-    y = (
-        x.sel(lon=slice(190, 240))
-         .sel(lat=slice(-5, 5))
-         .weighted(weights)
-         .mean(["lon", "lat"])
-    )
-    y.attrs = x.attrs.copy()
-    return y
 
 
 def main():

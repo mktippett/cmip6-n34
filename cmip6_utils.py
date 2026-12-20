@@ -9,6 +9,11 @@ import cftime
 import pandas as pd
 
 
+# Arithmetic on arrays whose coordinates differ raises an error. The xarray default keeps
+# only matching labels, so a mask or weights from a slightly different grid silently drops
+# cells. This applies to every script that imports this module.
+xr.set_options(arithmetic_join="exact")
+
 REQUIRED_EXPERIMENTS = [
     "historical", "ssp245", "ssp585", "ssp370", "ssp126",
     "abrupt-4xCO2", "piControl", "1pctCO2",
@@ -107,9 +112,8 @@ def n34_average(x):
     Unmasked: the Niño 3.4 box is 100% ocean on every model grid checked, so a
     land mask would be a no-op here (unlike trop_average, which needs one).
     """
-    x = x.sortby("lat")
-    weights = np.cos(np.deg2rad(x.lat))
-    y = x.sel(lon=N34_LON).sel(lat=N34_LAT).weighted(weights).mean(["lon", "lat"])
+    box = x.sortby("lat").sel(lon=N34_LON, lat=N34_LAT)
+    y = box.weighted(np.cos(np.deg2rad(box.lat))).mean(["lon", "lat"])
     y.attrs = x.attrs.copy()
     return y
 

@@ -57,9 +57,9 @@ has already written locally.
    6. Plot `scaled` vs. decimal year as one gray line (`LINE_COLOR = "0.4"`,
       `alpha=0.5`, `lw=0.8`); append `scaled` to `scaled_list` for the band.
    7. **Panel 2/3 statistics**, computed per model from this same `scaled`
-      series (the per-model variance-matching `scale` factor is common to
-      both periods, so it cancels in any std ratio — the panel-3 ratio would
-      be identical if computed from raw, unscaled `n34r`):
+      series (the `scale` factor is common to both periods but varies by
+      calendar month, so it cancels only approximately in the panel-3 ratio;
+      using unscaled `n34r` changes the ratio by at most 0.022):
       - `hist_vals = scaled.sel(time=slice(CLIM_START, CLIM_END))`,
         `future_vals = scaled.sel(time=slice(FUTURE_START, FUTURE_END))`
         (360 monthly values each).
@@ -178,7 +178,7 @@ separate seed).
 | `PLOT_END_YEAR` | 2100 | ssp585 archives run to 2300 for some models (e.g. ACCESS-CM2, CanESM5) and stop at 2100 for most others; capped at 2100 so every model contributes over the same x-range. |
 | `HIST_END_YEAR`, `SSP_START_YEAR` | 2014, 2015 | Standard CMIP6 historical/scenario split. |
 | `FUTURE_START`, `FUTURE_END` | 2071, 2100 | User-specified end-of-century base period for panel 2/3, same length (30 yr) as the historical base period so the two std estimates are directly comparable. |
-| Panel 2/3 std series | `scaled` (the same variance-matched series plotted in panel 1), not raw `n34r` | User-confirmed explicitly rather than assumed: keeps panel 2/3 describing the same curves panel 1 plots. For panel 3 the choice is moot — the per-model `scale` factor is common to both periods and cancels in the ratio, so std(future)/std(hist) is identical whether computed from `n34r` or `scaled`. |
+| Panel 2/3 std series | `scaled` (the same variance-matched series plotted in panel 1), not raw `n34r` | User-confirmed explicitly rather than assumed: keeps panel 2/3 describing the same curves panel 1 plots. For panel 3 the choice matters little: `scale` varies by calendar month, so it does not cancel exactly, but the ratio changes by at most 0.022. |
 | `BOOT_BLOCK_YEARS` | 2 | User-specified: a moving-block bootstrap with 24-month contiguous blocks (not an iid monthly resample, and not a block-mean-of-std scheme) — user-confirmed explicitly after an ambiguous initial request ("2-year bootstrap"). Preserves ENSO-driven month-to-month autocorrelation that iid resampling would destroy and bias the std estimate's spread. |
 | `N_BOOT` | 1000 | User-specified resample count for the block bootstrap. |
 | Std computed on monthly values, not annual means | — | User-confirmed explicitly: std uses the ~360 raw monthly values per 30-yr period, not a first pass to 30 annual means (which would remove intra-year/seasonal variance from the estimate). |
@@ -255,6 +255,12 @@ separate seed).
 | 2026-08-25 | `plot_n34r_relative.py` created and iterated over one session: fixed 20-model list → scan-all-available (31 models); added variance-matching scale factor (1985-2014 base, per calendar month); added cross-model spread band (10th-90th percentile, 10-yr centered rolling mean, computed separately either side of 2014/2015); fixed FGOALS-g3 historical/ssp585 time overlap; fixed band-hidden-behind-lines rendering bug; switched line color to uniform gray; added PNG output alongside PDF | Spec created (initial) |
 | 2026-08-25 | Added panel 2 (per-model std of scaled index, 1985-2014 vs. 2071-2100, paired error bars, 2-yr moving-block bootstrap 95% CI, models ordered by ascending historical std) and panel 3 (ratio std(future)/std(hist), single error bar per model, paired-draw bootstrap CI reusing panel 2's draws, y=1 reference line, models ordered by ascending ratio) — figure is now 3x1; added `FUTURE_START`/`FUTURE_END`, `BOOT_BLOCK_YEARS`, `N_BOOT`, `BOOT_CI`, `BOOT_SEED`, `BAR_WIDTH`, `COLOR_HIST`, `COLOR_FUTURE`, `block_bootstrap_std_draws()` | Prior update (§1, §3, §4, §4a new, §5, §6) |
 | 2026-08-25 | Added panel 4 (per-model OLS trend of scaled index, 1975-2014 vs. 2031-2070, K/decade, paired error bars in panel 2's visual format, paired moving-block bootstrap 95% CI, y=0 reference line, models ordered by ascending 1975-2014 trend) — figure is now 4x1; added `TREND_HIST_START`/`TREND_HIST_END`, `TREND_FUTURE_START`/`TREND_FUTURE_END`, `trend_records`, `block_bootstrap_trend_draws()` | This update (§1, §3, §4, §4b new, §5, §6) |
+
+## Open items (audit, 2026-12-20)
+
+- **Seasonal-cycle change is counted as variability.** The 2071-2100 std uses anomalies from the 1985-2014 climatology. With each period's own climatology, the median ratio falls from 1.18 to 1.10; the largest changes are INM-CM5-0 (1.21 to 0.96), INM-CM4-8 (1.35 to 1.14) and CanESM5 (1.31 to 1.15), and ACCESS-CM2 and INM-CM5-0 move below 1. Decide which definition the figure should use.
+- **The panel-3 title and a code comment say the rescaling cancels**; this is only approximate. Correct them when the figure is next revised.
+- **CAMS-CSM1-0 and IITM-ESM `ssp585` end a year before 2100**, so their future period has 29 years.
 
 ## Verification Snippet
 

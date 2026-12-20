@@ -1,5 +1,40 @@
 # Project Notes
 
+## 2026-12-20 — cmip6_tas_global.py --source EC-Earth3-Veg
+- Git: 444e081  |  Written: 8  |  Skipped (existed): 0
+- Dropped (NaN): 0
+- No members: 0
+
+## 2026-12-20 — cmip6_tas_global.py --source EC-Earth3
+- Git: 444e081  |  Written: 8  |  Skipped (existed): 0
+- Dropped (NaN): 0
+- No members: 0
+
+## 2026-12-20 — cmip6_ar6.py --variable tas
+- Git: 444e081  |  Written: 8  |  Skipped (existed): 0
+- Dropped (NaN): 0
+- No members: 0
+
+## 2026-12-20 — cmip6_ar6.py --variable tas
+- Git: 444e081  |  Written: 8  |  Skipped (existed): 0
+- Dropped (NaN): 0
+- No members: 0
+
+## 2026-12-20 — cmip7_ar6.py --variable pr (1 failed)
+- Git: 444e081  |  Written: 0  |  Skipped (existed): 0
+- Dropped (NaN): 0
+- No members: ACCESS-Consortium ACCESS-ESM1-6 piControl
+
+## 2026-12-20 — cmip6_tas_global.py
+- Git: 444e081  |  Written: 272  |  Skipped (existed): 0
+- Dropped (NaN): EC-Earth-Consortium EC-Earth3 historical r2i1p1f1, EC-Earth-Consortium EC-Earth3 historical r7i1p1f1, EC-Earth-Consortium EC-Earth3 historical r14i1p1f1, EC-Earth-Consortium EC-Earth3 historical r10i1p1f1, EC-Earth-Consortium EC-Earth3 historical r12i1p1f1, EC-Earth-Consortium EC-Earth3 historical r16i1p1f1, EC-Earth-Consortium EC-Earth3 historical r17i1p1f1, EC-Earth-Consortium EC-Earth3 historical r18i1p1f1, EC-Earth-Consortium EC-Earth3 historical r21i1p1f1, EC-Earth-Consortium EC-Earth3 historical r20i1p1f1, EC-Earth-Consortium EC-Earth3 historical r19i1p1f1, EC-Earth-Consortium EC-Earth3 historical r22i1p1f1, EC-Earth-Consortium EC-Earth3 historical r23i1p1f1, EC-Earth-Consortium EC-Earth3 historical r24i1p1f1, EC-Earth-Consortium EC-Earth3 historical r25i1p1f1, EC-Earth-Consortium EC-Earth3 piControl r2i1p1f1, EC-Earth-Consortium EC-Earth3 ssp245 r2i1p1f1, EC-Earth-Consortium EC-Earth3 ssp245 r7i1p1f1, EC-Earth-Consortium EC-Earth3 ssp245 r14i1p1f1, EC-Earth-Consortium EC-Earth3 ssp245 r10i1p1f1, EC-Earth-Consortium EC-Earth3 ssp245 r12i1p1f1, EC-Earth-Consortium EC-Earth3 ssp245 r16i1p1f1, EC-Earth-Consortium EC-Earth3 ssp245 r17i1p1f1, EC-Earth-Consortium EC-Earth3 ssp245 r18i1p1f1, EC-Earth-Consortium EC-Earth3 ssp245 r19i1p1f1, EC-Earth-Consortium EC-Earth3 ssp245 r20i1p1f1, EC-Earth-Consortium EC-Earth3 ssp245 r21i1p1f1, EC-Earth-Consortium EC-Earth3 ssp245 r23i1p1f1, EC-Earth-Consortium EC-Earth3 ssp245 r22i1p1f1, EC-Earth-Consortium EC-Earth3 ssp245 r24i1p1f1, EC-Earth-Consortium EC-Earth3 ssp245 r25i1p1f1, EC-Earth-Consortium EC-Earth3-Veg historical r5i1p1f1, EC-Earth-Consortium EC-Earth3-Veg ssp245 r5i1p1f1
+- No members: 0
+
+## 2026-12-20 — cmip6_tas_global.py
+- Git: 444e081  |  Written: 272  |  Skipped (existed): 0
+- Dropped (NaN): 0
+- No members: 0
+
 ## 2026-12-20 — cmip7_ar6.py --variable pr (1 failed)
 - Git: 41a63dd  |  Written: 0  |  Skipped (existed): 0
 - Dropped (NaN): 0

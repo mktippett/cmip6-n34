@@ -80,6 +80,7 @@ downstream ENSO diagnostics.
 | Date | Code change | Spec updated |
 |------|-------------|--------------|
 | 2026-06-12 | — | Spec created (initial); reflects code as of commit `2538d4c` |
+| 2026-12-20 | Strict coordinate matching in `cmip6_utils.py`; `n34_average` computes its weights on the selected box and is now imported from there instead of a local copy. Output unchanged | This row |
 
 ## Verification Snippet
 

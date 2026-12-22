@@ -73,6 +73,7 @@ download path was tested on r1 of UKESM1-3-LL and CanESM6-0-MR, `historical` and
 - **Status (2026-12-22).** `tas` 307 members (14 models, 55 files), `pr` 306 members (13 models, 54 files), now including GFDL-ESM4p5. ACCESS-ESM1-6 `piControl` r1 `pr`, which had failed repeatedly when its server closed connections, completed with segment-level retries and `--connections 2`.
 - **UKCM2a-0-HH left out** because of its size; same decision as in `specs/cmip7_n34.md`.
 - **QC:** `qc_ar6.py cmip7_ar6_data` and `cmip7_ar6_pr_data` pass (2026-12-22). Its `--recompute` check supports CMIP6 only.
+- **CanESM5-1 `piControl` r1 `tas` is short (found 2026-12-22).** It covers 401 years (6500-01 to 6900-12); `pr` and the `n34` file cover 1,000 (to 7499-12). The ESGF catalogs list only those four `tas` files, so nothing failed on our side. To decide: ask CCCma about the missing years or use the common 401 years. If the files appear later under the same version (`v20190429`), a rerun will not pick them up: the saved member file and its stored references are both reused.
 
 ## Verification Snippet
 

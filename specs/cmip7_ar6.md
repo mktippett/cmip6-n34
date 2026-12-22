@@ -58,6 +58,7 @@ assembly are in `cmip7_utils.run` (`specs/cmip7_n34.md`, section 4). For each me
 | Date | Code change | Spec updated |
 |---|---|---|
 | 2026-12-19 | Initial version | Spec created |
+| 2026-12-22 | Segment-level retries in `cmip7_utils.py`; output identical | See `specs/cmip7_n34.md`; status |
 
 ## Validation (2026-12-19)
 
@@ -69,10 +70,9 @@ download path was tested on r1 of UKESM1-3-LL and CanESM6-0-MR, `historical` and
 
 ## Open items
 
-- **One `pr` member is missing: ACCESS-ESM1-6 `piControl` r1i1p1f1.** The full runs (2026-12-19 to 12-20) otherwise finished: `tas` 283 of 283 members (12 models, 50 files), `pr` 284 of 285 (11 models, 48 files), none dropped, and all files pass the snippet below. This member failed in the full run and in three retries with 8, 2 and 1 connections, at a different file each time: closed connections, then a 503 from the NCI server. A further retry on 2026-12-20 was also cut off. Retry later with `--variable pr --source ACCESS-ESM1-6 --experiment piControl --connections 2`. If it still fails, see the retry item in `specs/cmip7_n34.md`.
-- **GFDL-ESM4p5 left out** because its server was refusing connections. Run it separately with `--connections 1` for both variables.
+- **Status (2026-12-22).** `tas` 307 members (14 models, 55 files), `pr` 306 members (13 models, 54 files), now including GFDL-ESM4p5. ACCESS-ESM1-6 `piControl` r1 `pr`, which had failed repeatedly when its server closed connections, completed with segment-level retries and `--connections 2`.
 - **UKCM2a-0-HH left out** because of its size; same decision as in `specs/cmip7_n34.md`.
-- **QC:** `qc_ar6.py cmip7_ar6_data` and `cmip7_ar6_pr_data` pass (2026-12-20). Its `--recompute` check supports CMIP6 only.
+- **QC:** `qc_ar6.py cmip7_ar6_data` and `cmip7_ar6_pr_data` pass (2026-12-22). Its `--recompute` check supports CMIP6 only.
 
 ## Verification Snippet
 

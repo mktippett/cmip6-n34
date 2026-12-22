@@ -1,5 +1,70 @@
 # Project Notes
 
+## 2026-12-22 — cmip7_ar6.py --variable pr
+- Git: faba7a5  |  Written: 1  |  Skipped (existed): 0
+- Dropped (NaN): 0
+- No members: 0
+
+## 2026-12-22 — cmip7_ar6.py --variable pr (1 failed)
+- Git: faba7a5  |  Written: 0  |  Skipped (existed): 0
+- Dropped (NaN): 0
+- No members: ACCESS-Consortium ACCESS-ESM1-6 piControl
+
+## 2026-12-22 — cmip7_ar6.py --variable pr
+- Git: faba7a5  |  Written: 1  |  Skipped (existed): 0
+- Dropped (NaN): 0
+- No members: 0
+
+## 2026-12-22 — cmip7_n34.py
+- Git: faba7a5  |  Written: 1  |  Skipped (existed): 0
+- Dropped (NaN): 0
+- No members: 0
+
+## 2026-12-22 — cmip7_ar6.py --variable pr (1 failed)
+- Git: faba7a5  |  Written: 0  |  Skipped (existed): 0
+- Dropped (NaN): 0
+- No members: ACCESS-Consortium ACCESS-ESM1-6 piControl
+
+## 2026-12-22 — cmip7_ar6.py --variable pr
+- Git: faba7a5  |  Written: 2  |  Skipped (existed): 0
+- Dropped (NaN): 0
+- No members: 0
+
+## 2026-12-22 — cmip7_ar6.py --variable tas
+- Git: faba7a5  |  Written: 2  |  Skipped (existed): 0
+- Dropped (NaN): 0
+- No members: 0
+
+## 2026-12-22 — cmip7_n34r.py
+- Git: faba7a5  |  Written: 2  |  Skipped (existed): 0
+- Dropped (NaN): 0
+- No members: 0
+
+## 2026-12-22 — cmip7_ar6.py --variable pr (1 failed)
+- Git: faba7a5  |  Written: 1  |  Skipped (existed): 0
+- Dropped (NaN): 0
+- No members: 0
+
+## 2026-12-22 — cmip7_ar6.py --variable pr
+- Git: faba7a5  |  Written: 4  |  Skipped (existed): 5
+- Dropped (NaN): 0
+- No members: 0
+
+## 2026-12-22 — cmip7_ar6.py --variable tas
+- Git: faba7a5  |  Written: 6  |  Skipped (existed): 10
+- Dropped (NaN): 0
+- No members: 0
+
+## 2026-12-22 — cmip7_n34r.py
+- Git: faba7a5  |  Written: 6  |  Skipped (existed): 10
+- Dropped (NaN): 0
+- No members: 0
+
+## 2026-12-22 — cmip7_n34.py (1 failed)
+- Git: faba7a5  |  Written: 6  |  Skipped (existed): 10
+- Dropped (NaN): 0
+- No members: 0
+
 ## 2026-12-20 — cmip6_tas_global.py --source EC-Earth3-Veg
 - Git: 444e081  |  Written: 8  |  Skipped (existed): 0
 - Dropped (NaN): 0

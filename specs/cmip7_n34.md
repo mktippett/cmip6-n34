@@ -38,7 +38,7 @@ Environment: `cmip7-arco` (`environment-cmip7.yml`).
    2. Open the groups lazily. Require a regular lat/lon grid, units of K, time labels in the same month as the start of their time bounds, and equal coordinates across files (within 1e-3°).
    3. Replace dates by no-leap dates on day 15 of the same month, concatenate the files in time, and convert longitude to 0-360° if needed.
    4. Drop the member if any month is missing or repeated.
-   5. `n34_average` (from `cmip6_utils.py`): mean over 190-240°E, 5°S-5°N with weights cos(latitude).
+   5. Split the record into segments of at most `SEGMENT_CHUNKS` whole time chunks. Stream and reduce each one, retrying only the segment that failed, then concatenate. The average is `n34_average` (from `cmip6_utils.py`): mean over 190-240°E, 5°S-5°N with weights cos(latitude).
    6. Drop the member if any value is NaN. Otherwise save the checkpoint.
 5. Combine all checkpointed members that are current in the catalog into the model/experiment file. Rewrite it only if its list of dataset IDs changed.
 
@@ -48,12 +48,13 @@ Environment: `cmip7-arco` (`environment-cmip7.yml`).
 |---|---|---|
 | Niño 3.4 box, weighting, calendar | as in `cmip6_n34.py` | Comparable with the CMIP6 index |
 | `BRANDED_NAME` | `ts_tavg-u-hxy-u` | CMIP7 equivalent of `Amon.ts`. `variable_id == ts` alone also matches sea-ice-only (`-si`) and ice-sheet (`-is`) versions |
-| `EXPERIMENTS` | `historical`, `piControl`, `1pctCO2`, `abrupt-4xCO2`, `scen7-h`, `scen7-m`, `scen7-vl` | Concentration-driven runs, the closest to the CMIP6 set. Other concentration-driven scenarios had no `ts` datasets on 2026-12-19, apart from extensions |
+| `EXPERIMENTS` | `historical`, `piControl`, `1pctCO2`, `abrupt-4xCO2`, `scen7-h`, `scen7-m`, `scen7-vl` | Concentration-driven runs, the closest to the CMIP6 set. Not included: `scen7-hl` (ICON-XPP-1-1, 5 members on 2026-12-22), the scenario extensions, and `vl-cf` and `SSP2-com-CMIP7` (FGOALS models; design not checked) |
 | Model requirement | none | CMIP7 is still being published; the CMIP6 all-experiments rule would exclude most models |
 | `UNSTRUCTURED_GRIDS` | (`IPSL-CM7A`, `g243`) | `g243` has a single `cell` dimension; the same run is also published on `g245`, a regular 135 × 270 grid. The tie rule alone would pick `g243` |
 | Coordinate tolerance | 1e-3° | Allows rounding differences between files, far below any grid spacing |
 | `--connections` | 8; use 1 for GFDL-ESM4p5 | Engineering choice to limit load on the data nodes. See the GFDL entry in section 6 |
-| `--time-limit` | 900 s, 3 attempts | Engineering choice so that a stalled server cannot block a run |
+| `--time-limit` | 900 s per attempt, 3 attempts per segment | Engineering choice so that a stalled server cannot block a run |
+| `SEGMENT_CHUNKS` | 40 | Engineering choice: short enough that a lost connection repeats little, long enough to keep 8 connections busy. Whole chunks, so none is transferred for two segments |
 | Pinned package versions | `environment-cmip7.yml` | Versions tested 2026-12-19; Icechunk's interface differs between 2.0.6 and 2.5.0 |
 
 ## 6. Edge Cases & Error Handling
@@ -62,6 +63,7 @@ Environment: `cmip7-arco` (`environment-cmip7.yml`).
 - **Network volume.** Tested files have chunks covering the whole globe, so the Niño 3.4 box costs almost the full file in transfer. Recomputing streams it again.
 - **No checksum.** Byte-range reads cannot use the catalog's whole-file checksums. Icechunk records when the references were made, to detect files changed later.
 - **Dropped vs. failed.** Dropped = incomplete published data. Failed = network or format problem; the exit code is 1. Both are retried on the next run.
+- **Reductions must treat months independently**, because they are applied one time segment at a time.
 - **GFDL limits request rates.** Its server returned 503 errors after about 95 requests in quick succession, with 8 and with 2 connections (2026-12-19). GFDL-ESM4p5 has many small files, so it exceeds this. `--connections 1` completed both runs. The setting is not automatic: run GFDL-ESM4p5 separately.
 - **Do not join runs by `parent_member_id` alone.** It is copied from the catalog, and some values are doubtful (2026-12-19): UKESM1-3-LL scenarios r1, r3 and r4 name `f1` historical runs that are not published (the published ones are `f2`), and FGOALS-g3-5 scenarios r1 to r6 all name r1i1p1f1 (r7 to r12 name their own number). In the pilot, matching by realization number gave small steps at the join (UKESM1-3-LL at most 0.23 K, against 0.8-3.3 K from other members). For FGOALS-g3-5 r1 the index alone does not settle the parent. `member_id` cannot be matched exactly either, because the `f` index can change.
 - **Historical runs can end after 2021-12.** UKESM1-3-LL r4i1p1f2 ends 2022-02 and CAS-ESM2-1-CSM r1 ends 2022-11 (an incomplete year). The output keeps every published month; select `time` up to 2021-12 before joining a scenario.
@@ -77,13 +79,14 @@ Environment: `cmip7-arco` (`environment-cmip7.yml`).
 | 2026-12-19 | Initial version | Spec created |
 | 2026-12-19 | `UNSTRUCTURED_GRIDS` excluded in `select_grid`; longer error messages | Sections 4-6; GFDL request limit, historical end dates and parent labels from the full run |
 | 2026-12-19 | Download, retry, checkpoint and assembly code moved to `cmip7_utils.run`; `cmip7_n34.py` keeps only the average. No change in method: output identical for r1 of 3 models, `historical` and `scen7-h` | Section 1; CanESM6-0-MR open item |
+| 2026-12-22 | Members are read in time segments and only a failed segment is retried (`time_segments`, `reduce_segment`). Output identical for 6 saved members (6 models, all 4 outputs), including with failures injected | Sections 4-6; status after the update run |
 
 ## Open items
 
+- **Status (2026-12-22).** 306 members, 13 models, 54 files: every current dataset in `EXPERIMENTS` except UKCM2a-0-HH. QC flags only the CanESM6-0-MR joins below and the late end of UKESM1-3-LL r4 (section 6).
 - **Withdrawn runs.** If all members of a model/experiment are retracted, its old combined file stays on disk. Decide whether a run should report or remove such files.
-- **Retries restart the whole member.** If a connection error persists through the 3 read attempts, the member fails, and each attempt streams it from the start. Long runs in many files are the most exposed (ACCESS-ESM1-6 `piControl` `pr`, 2026-12-20; possibly GFDL-ESM4p5). Decide whether `cmip7_utils.py` should read in time segments and retry only the failed segment; check that output stays identical.
-- **`cmip7_n34_data/` lacks four ICON-XPP-1-1 members** published after its run: `scen7-h` r2 and r4, `scen7-m` r2 and r3. Rerun with `--source ICON-XPP-1-1`, or take `n34` from `cmip7_n34r_data/`, which has them.
 - **UKCM2a-0-HH is not processed** (about 37 GB of transfer). Decide whether to include it. A run without `--source` would start it.
+- **`scen7-hl` is not in `EXPERIMENTS`.** ICON-XPP-1-1 had 5 members on 2026-12-22. Decide whether to add it; `vl-cf` and `SSP2-com-CMIP7` (FGOALS models) first need a check of what they are.
 - **CanESM6-0-MR r1i1p1f1 scenario joins.** The December 2021 to January 2022 step is 1.24-1.32 K in the three scenarios, above that historical run's largest December-to-January change (1.11 K). For `scen7-h`, the tropical mean changes by only -0.08 K at the join, so the step is not a tropics-wide offset, and the relative index keeps it (1.33 K). The cause is not established. Decide whether to accept the member or exclude it from joined series.
 
 ## Verification Snippet

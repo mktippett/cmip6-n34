@@ -54,10 +54,11 @@ assembly are in `cmip7_utils.run` (`specs/cmip7_n34.md`, section 4). For each me
 | Date | Code change | Spec updated |
 |---|---|---|
 | 2026-12-19 | Initial version. Tested on r1 of ACCESS-ESM1-6, CanESM6-0-MR and UKESM1-3-LL, `historical` and `scen7-h`: `n34` identical to `cmip7_n34_data/` | Spec created |
+| 2026-12-22 | Segment-level retries in `cmip7_utils.py`; output identical | See `specs/cmip7_n34.md`; status |
 
 ## Open items
 
-- **GFDL-ESM4p5 is missing.** The full run (2026-12-19) computed all 281 members of the other 11 models with none failed or dropped, and all 48 files pass the snippet below. GFDL-ESM4p5 `historical` and `piControl` failed because its server refused connections. Retry with `--source GFDL-ESM4p5 --connections 1`.
+- **Status (2026-12-22).** 306 members, 13 models, 54 files, now including GFDL-ESM4p5. All pass the snippet below, and `n34` is identical to `cmip7_n34_data/` for every member.
 - **UKCM2a-0-HH was left out**, as for `cmip7_n34.py`.
 - **No QC script for these files.** `qc_cmip7_n34.py` checks only `n34`. Decide whether to extend it or add a separate script with the bounds in `qc_n34r.py`.
 

@@ -37,7 +37,8 @@ EXPERIMENTS = [
 TIME_BOUNDS = ["time_bnds", "time_bounds"]
 COORDS = ["time", "lat", "lon", "latitude", "longitude"]
 TIME_DECODER = xr.coders.CFDatetimeCoder(use_cftime=True)
-ATTEMPTS = 3  # reads per member
+ATTEMPTS = 3  # reads per segment
+SEGMENT_CHUNKS = 40  # time chunks per segment
 
 
 # --- Catalog ---------------------------------------------------------------
@@ -290,20 +291,44 @@ def write_atomic(ds, path):
     tmp.rename(path)
 
 
-def compute_member(repo, row, path, limit, variable, units, reduce):
-    """Stream one member, reduce it to a Dataset of time series and save it."""
-    da = open_member(repo, row, variable, units)
-    if not months_contiguous(da):
-        raise BadData("missing or repeated months")
+def time_segments(da):
+    """Split da in time into pieces of at most SEGMENT_CHUNKS whole chunks.
+
+    Whole chunks, so that no chunk is transferred for two segments. The time axis
+    must be complete and in order (months_contiguous).
+    """
+    stops = np.cumsum(da.chunksizes["time"])
+    first, last = da.time.values[stops - da.chunksizes["time"]], da.time.values[stops - 1]
+    return [da.sel(time=slice(first[n], last[min(n + SEGMENT_CHUNKS, len(stops)) - 1]))
+            for n in range(0, len(stops), SEGMENT_CHUNKS)]
+
+
+def reduce_segment(segment, limit, reduce):
+    """Stream and reduce one segment, retrying if the read fails or stalls."""
     for attempt in range(ATTEMPTS):
         try:
             with time_limit(limit):
-                ds = reduce(da)
-            break
+                return reduce(segment)
         except Exception:
             if attempt == ATTEMPTS - 1:
                 raise
             time.sleep(10 * 2**attempt)
+
+
+def compute_member(repo, row, path, limit, variable, units, reduce):
+    """Stream one member, reduce it to a Dataset of time series and save it.
+
+    The member is read in time segments, so a lost connection repeats one segment,
+    not the whole member. reduce must treat each month independently.
+    """
+    da = open_member(repo, row, variable, units)
+    if not months_contiguous(da):
+        raise BadData("missing or repeated months")
+    parts = [reduce_segment(segment, limit, reduce) for segment in time_segments(da)]
+    ds = xr.concat(parts, dim="time", data_vars="minimal", coords="minimal",
+                   compat="override", join="exact")
+    if not ds.indexes["time"].equals(da.indexes["time"]):
+        raise ValueError("segments do not add up to the full time axis")
     if any(ds[v].isnull().any() for v in ds.data_vars):
         raise BadData("missing values")
     write_atomic(ds, path)
@@ -342,7 +367,8 @@ def run(script, doc, prefix, variable, branded_name, units, reduce, default_dir)
     """Command-line driver shared by the CMIP7 scripts; returns the exit code.
 
     reduce maps one member's lazy (time, lat, lon) field to a computed Dataset of
-    time series. Files are named {prefix}_{institution}_{source}_{experiment}.nc.
+    time series; it is called on one time segment at a time, so each month must be
+    treated independently. Files are named {prefix}_{institution}_{source}_{experiment}.nc.
     """
     parser = argparse.ArgumentParser(description=doc)
     parser.add_argument("--source", nargs="+", help="Restrict to these source_ids")
@@ -350,7 +376,7 @@ def run(script, doc, prefix, variable, branded_name, units, reduce, default_dir)
     parser.add_argument("--member", nargs="+", help="Restrict to these member_ids")
     parser.add_argument("--max-members", type=int, help="First N members per experiment (pilot)")
     parser.add_argument("--connections", type=int, default=8, help="Chunks read at once")
-    parser.add_argument("--time-limit", type=int, default=900, help="Seconds per read attempt")
+    parser.add_argument("--time-limit", type=int, default=900, help="Seconds per attempt to read a segment")
     parser.add_argument("--outdir", type=Path, default=default_dir)
     parser.add_argument("--store", type=Path, default=STORE_DIR)
     args = parser.parse_args()

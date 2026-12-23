@@ -50,7 +50,7 @@ assembly are in `cmip7_utils.run` (`specs/cmip7_n34.md`, section 4). For each me
 
 - **Mask built per member**, for the reason given in `specs/cmip6_n34r.md`, section 6.
 - **Grid coverage.** On 2026-12-19 the regular grid of every model with `tas` resolved all 58 regions; the fewest cells in any region was 16 (CanESM5-1). For GFDL-ESM4p5 this was checked on its `ts` grid.
-- **AWI-ESM3-4-2-veg-HR** publishes `pr` (one 1pctCO2 run) only on `g122`, which has no regular lat/lon, so it cannot be processed. A run without `--source` would report it as failed.
+- **AWI-ESM3-4-2-veg-HR** publishes `pr` (one 1pctCO2 run) only on `g122`, which has no regular lat/lon, so it cannot be processed. Its `tas` is on `g129`, a regular grid, and is included. A run without `--source` would report it as failed.
 - **Members of different length, GFDL request limit, one process at a time:** see `specs/cmip7_n34.md`, section 6.
 
 ## 7. Synchronization Log
@@ -59,6 +59,7 @@ assembly are in `cmip7_utils.run` (`specs/cmip7_n34.md`, section 4). For each me
 |---|---|---|
 | 2026-12-19 | Initial version | Spec created |
 | 2026-12-22 | Segment-level retries in `cmip7_utils.py`; output identical | See `specs/cmip7_n34.md`; status |
+| 2026-12-23 | Faster header reads in `cmip7_utils.py`; output identical for one saved `pr` member | See `specs/cmip7_n34.md`; status |
 
 ## Validation (2026-12-19)
 
@@ -70,9 +71,9 @@ download path was tested on r1 of UKESM1-3-LL and CanESM6-0-MR, `historical` and
 
 ## Open items
 
-- **Status (2026-12-22).** `tas` 307 members (14 models, 55 files), `pr` 306 members (13 models, 54 files), now including GFDL-ESM4p5. ACCESS-ESM1-6 `piControl` r1 `pr`, which had failed repeatedly when its server closed connections, completed with segment-level retries and `--connections 2`.
-- **UKCM2a-0-HH left out** because of its size, and new MRI-ESM3-4 and AWI-ESM3-4-2-veg-HR data not processed; see the TODOs in `specs/cmip7_n34.md`.
-- **QC:** `qc_ar6.py cmip7_ar6_data` and `cmip7_ar6_pr_data` pass (2026-12-22). Its `--recompute` check supports CMIP6 only.
+- **Status (2026-12-23).** `tas` 309 members (15 models, 56 files), now including AWI-ESM3-4-2-veg-HR `1pctCO2` and MRI-ESM3-4 `historical` r4. `pr` 306 members (13 models, 54 files), unchanged since 2026-12-22; MRI-ESM3-4 r4 is missing (see the TODO in `specs/cmip7_n34.md`). ACCESS-ESM1-6 `piControl` r1 `pr`, which had failed repeatedly when its server closed connections, completed with segment-level retries and `--connections 2`.
+- **UKCM2a-0-HH left out** because of its size; see the TODO in `specs/cmip7_n34.md`.
+- **QC:** `qc_ar6.py` passes for `cmip7_ar6_data` (2026-12-23) and `cmip7_ar6_pr_data` (2026-12-22). Its `--recompute` check supports CMIP6 only.
 - **CanESM5-1 `piControl` r1 `tas` is short (found 2026-12-22).** It covers 401 years (6500-01 to 6900-12); `pr` and the `n34` file cover 1,000 (to 7499-12). The ESGF catalogs list only those four `tas` files, so nothing failed on our side. To decide: ask CCCma about the missing years or use the common 401 years. If the files appear later under the same version (`v20190429`), a rerun will not pick them up: the saved member file and its stored references are both reused. `--dry-run` reports a changed file count (none on 2026-12-23).
 
 ## Verification Snippet

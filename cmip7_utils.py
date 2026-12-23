@@ -6,10 +6,11 @@ Run in the cmip7-arco environment (environment-cmip7.yml).
 """
 
 import argparse
+import multiprocessing
 import re
 import signal
 import time
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ProcessPoolExecutor
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -20,6 +21,7 @@ import pandas as pd
 import virtualizarr
 import xarray as xr
 import zarr
+from obspec_utils.protocols import ReadableStore
 from obspec_utils.registry import ObjectStoreRegistry
 from obstore.store import from_url
 from pystac_client import Client
@@ -39,6 +41,7 @@ COORDS = ["time", "lat", "lon", "latitude", "longitude"]
 TIME_DECODER = xr.coders.CFDatetimeCoder(use_cftime=True)
 ATTEMPTS = 3  # reads per segment
 SEGMENT_CHUNKS = 40  # time chunks per segment
+HEADER_PROCESSES = 4  # most files whose headers are read at once
 
 
 # --- Catalog ---------------------------------------------------------------
@@ -189,26 +192,95 @@ def stored_paths(repo, df):
     return {path for path in map(group_path, df.itertuples()) if path in root}
 
 
-def build_references(row, variable):
-    """Read the file headers of one member; return one virtual dataset per file."""
-    parts = []
-    for name, urls in sorted(row.files.items()):
-        errors = []
-        for url in urls * 2:  # each replica, then once more
-            try:
-                registry = ObjectStoreRegistry({host(url).rstrip("/"): from_url(host(url))})
-                vds = virtualizarr.open_virtual_dataset(
-                    url, registry=registry, parser=HDFParser(),
-                    loadable_variables=COORDS + TIME_BOUNDS,
-                )
-                break
-            except Exception as err:
-                errors.append(f"{type(err).__name__}: {str(err)[:150]}")
-                time.sleep(5)
-        else:
-            raise OSError(f"{name}: {errors[-1]}")
-        parts.append(vds[[variable] + [b for b in TIME_BOUNDS if b in vds.variables]])
-    return parts
+class HeaderStore(ReadableStore):
+    """Read access to one server that answers repeated reads from memory.
+
+    The parser fetches the header in 1 MB blocks (get_ranges). The coordinates are then
+    read separately, usually from the same blocks; without this each is a new request.
+    """
+
+    def __init__(self, store):
+        self._store = store
+        self._blocks = []  # (path, first byte, data)
+
+    def __getattr__(self, name):
+        return getattr(self._store, name)
+
+    def _saved(self, path, start, end, length):
+        end = start + length if end is None else end
+        for block_path, first, data in self._blocks:
+            if block_path == path and first <= start and end <= first + len(data):
+                return data[start - first:end - first]
+        return None
+
+    def get_ranges(self, path, *, starts, ends=None, lengths=None, **kwargs):
+        blocks = self._store.get_ranges(path, starts=starts, ends=ends, lengths=lengths, **kwargs)
+        self._blocks += [(path, first, bytes(data)) for first, data in zip(starts, blocks)]
+        return blocks
+
+    def get_range(self, path, *, start, end=None, length=None):
+        data = self._saved(path, start, end, length)
+        return self._store.get_range(path, start=start, end=end, length=length) if data is None else data
+
+    async def get_range_async(self, path, *, start, end=None, length=None):
+        data = self._saved(path, start, end, length)
+        if data is None:
+            data = await self._store.get_range_async(path, start=start, end=end, length=length)
+        return data
+
+    # Defined by the protocol, so __getattr__ does not reach them
+    def get(self, path, **kwargs):
+        return self._store.get(path, **kwargs)
+
+    async def get_async(self, path, **kwargs):
+        return await self._store.get_async(path, **kwargs)
+
+    async def get_ranges_async(self, path, **kwargs):
+        return await self._store.get_ranges_async(path, **kwargs)
+
+    def head(self, path):
+        return self._store.head(path)
+
+    async def head_async(self, path):
+        return await self._store.head_async(path)
+
+
+def read_header(name, urls, variable):
+    """Read the header of one file; return a virtual dataset with real coordinates."""
+    errors = []
+    for url in urls * 2:  # each replica, then once more
+        try:
+            registry = ObjectStoreRegistry({host(url).rstrip("/"): HeaderStore(from_url(host(url)))})
+            vds = virtualizarr.open_virtual_dataset(
+                url, registry=registry, parser=HDFParser(),
+                loadable_variables=COORDS + TIME_BOUNDS,
+            )
+            return vds[[variable] + [b for b in TIME_BOUNDS if b in vds.variables]]
+        except Exception as err:
+            errors.append(f"{type(err).__name__}: {str(err)[:150]}")
+            time.sleep(5)
+    raise OSError(f"{name}: {errors[-1] if errors else 'no HTTPS link'}")
+
+
+def header_pool(connections):
+    """Processes for read_header. Threads do not help: h5py runs one call at a time."""
+    return ProcessPoolExecutor(min(HEADER_PROCESSES, connections),
+                               mp_context=multiprocessing.get_context("spawn"))
+
+
+def submit_headers(pool, row, variable):
+    """Queue the header reads of one member; return one future per file, in time order."""
+    return [pool.submit(read_header, name, urls, variable) for name, urls in sorted(row.files.items())]
+
+
+def collect_headers(futures):
+    """Wait for one member's headers; if one fails, cancel the member's remaining reads."""
+    try:
+        return [f.result() for f in futures]
+    except Exception:
+        for f in futures:
+            f.cancel()
+        raise
 
 
 def store_member(repo, row, parts):
@@ -439,7 +511,7 @@ def run(script, doc, prefix, variable, branded_name, units, reduce, default_dir)
     parser.add_argument("--experiment", nargs="+", choices=EXPERIMENTS, default=EXPERIMENTS)
     parser.add_argument("--member", nargs="+", help="Restrict to these member_ids")
     parser.add_argument("--max-members", type=int, help="First N members per experiment (pilot)")
-    parser.add_argument("--connections", type=int, default=8, help="Chunks read at once")
+    parser.add_argument("--connections", type=int, default=8, help="Chunks read at once; also limits header reads (at most 4)")
     parser.add_argument("--time-limit", type=int, default=900, help="Seconds per attempt to read a segment")
     parser.add_argument("--outdir", type=Path, default=default_dir)
     parser.add_argument("--store", type=Path, default=STORE_DIR)
@@ -472,15 +544,15 @@ def run(script, doc, prefix, variable, branded_name, units, reduce, default_dir)
         todo = [r for r in wanted if not member_path(args.outdir, r, prefix).exists()]
         print(f"\n{' '.join(key)}: {len(rows)} available, {len(wanted)} requested, "
               f"{len(todo)} to compute", flush=True)
-        with ThreadPoolExecutor(4) as pool:
-            references = {r.member_id: pool.submit(build_references, r, variable)
+        with header_pool(args.connections) as pool:
+            references = {r.member_id: submit_headers(pool, r, variable)
                           for r in todo if group_path(r) not in stored}
             for r in todo:
                 start = time.time()
                 try:
                     if r.member_id in references:
                         # Commits stay in this thread: local stores do not support concurrent ones
-                        store_member(repo, r, references[r.member_id].result())
+                        store_member(repo, r, collect_headers(references[r.member_id]))
                     compute_member(repo, r, member_path(args.outdir, r, prefix),
                                    args.time_limit, variable, units, reduce)
                     n_members += 1

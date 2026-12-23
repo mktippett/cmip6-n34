@@ -55,10 +55,11 @@ assembly are in `cmip7_utils.run` (`specs/cmip7_n34.md`, section 4). For each me
 |---|---|---|
 | 2026-12-19 | Initial version. Tested on r1 of ACCESS-ESM1-6, CanESM6-0-MR and UKESM1-3-LL, `historical` and `scen7-h`: `n34` identical to `cmip7_n34_data/` | Spec created |
 | 2026-12-22 | Segment-level retries in `cmip7_utils.py`; output identical | See `specs/cmip7_n34.md`; status |
+| 2026-12-23 | Faster header reads in `cmip7_utils.py`; output identical for one saved member | See `specs/cmip7_n34.md`; status |
 
 ## Open items
 
-- **Status (2026-12-22).** 306 members, 13 models, 54 files, now including GFDL-ESM4p5. All pass the snippet below, and `n34` is identical to `cmip7_n34_data/` for every member.
+- **Status (2026-12-23).** 307 members, 14 models, 55 files, now including AWI-ESM3-4-2-veg-HR `1pctCO2`. On 2026-12-22 all 306 members passed the snippet below, with `n34` identical to `cmip7_n34_data/`; the AWI member was checked separately (complete, no missing values, `n34` identical). MRI-ESM3-4 `historical` r4 is missing; see the TODO in `specs/cmip7_n34.md`.
 - **UKCM2a-0-HH was left out**, as for `cmip7_n34.py`.
 - **No QC script for these files.** `qc_cmip7_n34.py` checks only `n34`. Decide whether to extend it or add a separate script with the bounds in `qc_n34r.py`.
 

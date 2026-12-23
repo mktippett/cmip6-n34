@@ -35,7 +35,7 @@ Environment: `cmip7-arco` (`environment-cmip7.yml`).
 2. Remove a dataset if either catalog marks it retracted or not latest; keep the highest version.
 3. Remove the grids in `UNSTRUCTURED_GRIDS`, then keep one grid per model: the one with the most datasets over `EXPERIMENTS` (ties: first label alphabetically).
 4. For each model and experiment, process members that have no checkpoint file, in numerical order:
-   1. Read each file's header with VirtualiZarr and store the chunk references, one group per file, one commit per member. `time`, its bounds, `lat` and `lon` are stored as real values.
+   1. Read each file's header with VirtualiZarr and store the chunk references, one group per file, one commit per member. `time`, its bounds, `lat` and `lon` are stored as real values. Up to `HEADER_PROCESSES` files are read at once, in separate processes, and the coordinates are taken from header blocks already in memory when possible (`HeaderStore`). If one file fails, the member's remaining header reads are canceled.
    2. Open the groups lazily. Require a regular lat/lon grid, units of K, time labels in the same month as the start of their time bounds, and equal coordinates across files (within 1e-3°).
    3. Replace dates by no-leap dates on day 15 of the same month, concatenate the files in time, and convert longitude to 0-360° if needed.
    4. Drop the member if any month is missing or repeated.
@@ -51,11 +51,12 @@ With `--dry-run`, the script stops after step 3 and prints three lists, writing 
 |---|---|---|
 | Niño 3.4 box, weighting, calendar | as in `cmip6_n34.py` | Comparable with the CMIP6 index |
 | `BRANDED_NAME` | `ts_tavg-u-hxy-u` | CMIP7 equivalent of `Amon.ts`. `variable_id == ts` alone also matches sea-ice-only (`-si`) and ice-sheet (`-is`) versions |
-| `EXPERIMENTS` | `historical`, `piControl`, `1pctCO2`, `abrupt-4xCO2`, `scen7-h`, `scen7-m`, `scen7-vl` | Concentration-driven runs, the closest to the CMIP6 set. Not included: `scen7-hl` (ICON-XPP-1-1, 5 members on 2026-12-22), the scenario extensions, and `vl-cf` and `SSP2-com-CMIP7` (FGOALS models; design not checked) |
+| `EXPERIMENTS` | `historical`, `piControl`, `1pctCO2`, `abrupt-4xCO2`, `scen7-h`, `scen7-m`, `scen7-vl` | Concentration-driven runs, the closest to the CMIP6 set. Not included: `scen7-hl` (see Open items), the scenario extensions, and `vl-cf` and `SSP2-com-CMIP7` (FGOALS models; design not checked) |
 | Model requirement | none | CMIP7 is still being published; the CMIP6 all-experiments rule would exclude most models |
 | `UNSTRUCTURED_GRIDS` | (`IPSL-CM7A`, `g243`) | `g243` has a single `cell` dimension; the same run is also published on `g245`, a regular 135 × 270 grid. The tie rule alone would pick `g243` |
 | Coordinate tolerance | 1e-3° | Allows rounding differences between files, far below any grid spacing |
-| `--connections` | 8; use 1 for GFDL-ESM4p5 | Engineering choice to limit load on the data nodes. See the GFDL entry in section 6 |
+| `--connections` | 8; use 1 for GFDL-ESM4p5 | Engineering choice to limit load on the data nodes. Also caps the files whose headers are read at once. See the GFDL entry in section 6 |
+| `HEADER_PROCESSES` | 4 | Engineering choice. Processes, because threads gained little (2.0 to 1.5 s per file on the CEDA server), probably because h5py runs one call at a time. With block reuse (3 requests per file instead of 11), 4 processes took 2.3 s per file on the DKRZ server and 0.3 s on CEDA, against 15-22 s and 2 s before (small samples, 2026-12-23) |
 | `--time-limit` | 900 s per attempt, 3 attempts per segment | Engineering choice so that a stalled server cannot block a run |
 | `SEGMENT_CHUNKS` | 40 | Engineering choice: short enough that a lost connection repeats little, long enough to keep 8 connections busy. Whole chunks, so none is transferred for two segments |
 | Pinned package versions | `environment-cmip7.yml` | Versions tested 2026-12-19; Icechunk's interface differs between 2.0.6 and 2.5.0 |
@@ -86,10 +87,11 @@ With `--dry-run`, the script stops after step 3 and prints three lists, writing 
 | 2026-12-19 | Download, retry, checkpoint and assembly code moved to `cmip7_utils.run`; `cmip7_n34.py` keeps only the average. No change in method: output identical for r1 of 3 models, `historical` and `scen7-h` | Section 1; CanESM6-0-MR open item |
 | 2026-12-22 | Members are read in time segments and only a failed segment is retried (`time_segments`, `reduce_segment`). Output identical for 6 saved members (6 models, all 4 outputs), including with failures injected | Sections 4-6; status after the update run |
 | 2026-12-23 | `--dry-run` added (`report`, `requested`, `download_size`). No change in method | Sections 2, 4 and 6; open items |
+| 2026-12-23 | Faster header reads: `HeaderStore`, `read_header`, `header_pool`, `submit_headers` and `collect_headers` replace `build_references`. References, metadata and coordinates identical for one file from each of 14 models; output identical for 4 saved members (`n34`, `n34r`, AR6 `pr`). In `NOTES.md`, the 2026-12-23 runs from AWI `tas` onward used this code before it was committed | Sections 4 and 5; status |
 
 ## Open items
 
-- **Status (2026-12-22).** 306 members, 13 models, 54 files: every current dataset in `EXPERIMENTS` except UKCM2a-0-HH. QC flags only the CanESM6-0-MR joins below and the late end of UKESM1-3-LL r4 (section 6).
+- **Status (2026-12-23).** 307 members, 14 models, 55 files: every current dataset in `EXPERIMENTS` except UKCM2a-0-HH and MRI-ESM3-4 `historical` r4. AWI-ESM3-4-2-veg-HR `1pctCO2` r1 is new (`ts` on the regular grid `g129`). QC flags only the CanESM6-0-MR joins below and the late end of UKESM1-3-LL r4 (section 6).
 - **Withdrawn runs.** If all members of a model/experiment are retracted, its old combined file stays on disk. `--dry-run` reports them. Decide whether a run should remove such files.
 - **TODO: decide whether to process UKCM2a-0-HH.** A run without `--source` would start it. The constraint is transfer, not disk: files are streamed nearly whole even for the Niño 3.4 box (section 6; this model's own chunk layout has not been checked). Catalog file sizes on 2026-12-23, 10 runs per variable:
 
@@ -102,7 +104,7 @@ With `--dry-run`, the script stops after step 3 and prints three lists, writing 
   | Total | | 170 |
 
   `ts` for all other models together is about 46 GB. Rough time for everything: 3-8 hours, assuming the 6-16 MB/s seen for UKCM2-0-LL. Ways to reduce it: (1) compute `n34` and `n34r` in one pass, which saves 36.6 GB but needs a code change; (2) only `historical` and the scenarios, 7 runs and about 22 GB of `ts` per pass; (3) postpone `pr`. For ENSO alone, (1) and (2) together need about 22 GB.
-- **TODO: new data found 2026-12-23, not processed.** MRI-ESM3-4 `historical` r4 (`ts`, `tas`, `pr`): its only listed server, `esgf-node.ornl.gov`, returned 503 for all MRI-ESM3-4 `historical` files. AWI-ESM3-4-2-veg-HR `1pctCO2` r1: `ts` and `tas` are on `g129`, about 2.3 GB each; the `ts` header shows a regular 640 x 1296 grid, the `tas` header read timed out. Its `pr` is still only on the unstructured `g122`.
+- **TODO: finish MRI-ESM3-4 `historical` r4.** AR6 `tas` is done; `n34`, `n34r` and AR6 `pr` failed twice on 2026-12-23 (502, 503 and timeouts, also with `--connections 2`). `esgf-node.ornl.gov` is the only listed source. References are stored, so a rerun with `--source MRI-ESM3-4 --connections 2` only streams about 0.2 GB per output. Until then this model has 4 historical members in `tas` and 3 in the other outputs.
 - **`scen7-hl` is not in `EXPERIMENTS`.** On 2026-12-23 it had 10 members of ACCESS-ESM1-6 and 5 of ICON-XPP-1-1. Decide whether to add it; `vl-cf` and `SSP2-com-CMIP7` (FGOALS models) first need a check of what they are.
 - **CanESM6-0-MR r1i1p1f1 scenario joins.** The December 2021 to January 2022 step is 1.24-1.32 K in the three scenarios, above that historical run's largest December-to-January change (1.11 K). For `scen7-h`, the tropical mean changes by only -0.08 K at the join, so the step is not a tropics-wide offset, and the relative index keeps it (1.33 K). The cause is not established. Decide whether to accept the member or exclude it from joined series.
 

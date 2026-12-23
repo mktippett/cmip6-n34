@@ -132,6 +132,7 @@ These scripts need their own environment, with pinned package versions:
 conda env create -f environment-cmip7.yml
 conda activate cmip7-arco
 
+python cmip7_n34.py --dry-run                        # list new or changed data and sizes; writes nothing
 python cmip7_n34.py > run_cmip7_n34.log 2>&1         # all models
 python cmip7_n34.py --source CanESM6-0-MR            # one or more models
 python cmip7_n34.py --max-members 3                  # first 3 members per experiment

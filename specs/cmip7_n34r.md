@@ -12,7 +12,7 @@ climatology removed, no variance rescaling.
 | File / source | Relevant fields | Filters applied |
 |---|---|---|
 | ESGF STAC catalogs, NetCDF files and reference store | as in `specs/cmip7_n34.md` | Same dataset selection, and the same references: `cmip7_n34.py` and this script share `cmip7_refs.icechunk/` |
-| CLI | `--source`, `--experiment`, `--member`, `--max-members`, `--connections`, `--time-limit`, `--outdir`, `--store` | as in `specs/cmip7_n34.md` |
+| CLI | `--source`, `--experiment`, `--member`, `--max-members`, `--connections`, `--time-limit`, `--dry-run`, `--outdir`, `--store` | as in `specs/cmip7_n34.md` |
 
 Environment: `cmip7-arco`.
 

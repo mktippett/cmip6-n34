@@ -16,6 +16,7 @@ virtual Zarr store and are not saved. The steps other than the average itself ar
 | NetCDF files on ESGF data nodes (HTTPS) | `ts(time, lat, lon)`, K; time bounds | Read by byte range through the store |
 | CLI | `--source`, `--experiment`, `--member`, `--max-members` | Optional restrictions |
 | CLI | `--connections`, `--time-limit` | Read settings; see section 5 |
+| CLI | `--dry-run` | Report only; see sections 4 and 6 |
 
 Environment: `cmip7-arco` (`environment-cmip7.yml`).
 
@@ -42,6 +43,8 @@ Environment: `cmip7-arco` (`environment-cmip7.yml`).
    6. Drop the member if any value is NaN. Otherwise save the checkpoint.
 5. Combine all checkpointed members that are current in the catalog into the model/experiment file. Rewrite it only if its list of dataset IDs changed.
 
+With `--dry-run`, the script stops after step 3 and prints three lists, writing nothing: members a run would compute, with catalog file sizes; dataset IDs in the combined files that are no longer current; and datasets whose number of files differs from the stored references under the same version.
+
 ## 5. Constants & Scientific Rationale
 
 | Name | Value | Why |
@@ -63,6 +66,8 @@ Environment: `cmip7-arco` (`environment-cmip7.yml`).
 - **Network volume.** Tested files have chunks covering the whole globe, so the Niño 3.4 box costs almost the full file in transfer. Recomputing streams it again.
 - **No checksum.** Byte-range reads cannot use the catalog's whole-file checksums. Icechunk records when the references were made, to detect files changed later.
 - **Dropped vs. failed.** Dropped = incomplete published data. Failed = network or format problem; the exit code is 1. Both are retried on the next run.
+- **`--dry-run` does not contact the data servers.** It also lists members whose server is down or whose grid cannot be used. `--source`, `--experiment`, `--member` and `--max-members` restrict only the first list; the other two always cover all models.
+- **Files added under the same version** are not picked up by a rerun, because the saved member and its references are reused. `--dry-run` reports them.
 - **Reductions must treat months independently**, because they are applied one time segment at a time.
 - **GFDL limits request rates.** Its server returned 503 errors after about 95 requests in quick succession, with 8 and with 2 connections (2026-12-19). GFDL-ESM4p5 has many small files, so it exceeds this. `--connections 1` completed both runs. The setting is not automatic: run GFDL-ESM4p5 separately.
 - **Do not join runs by `parent_member_id` alone.** It is copied from the catalog, and some values are doubtful (2026-12-19): UKESM1-3-LL scenarios r1, r3 and r4 name `f1` historical runs that are not published (the published ones are `f2`), and FGOALS-g3-5 scenarios r1 to r6 all name r1i1p1f1 (r7 to r12 name their own number). In the pilot, matching by realization number gave small steps at the join (UKESM1-3-LL at most 0.23 K, against 0.8-3.3 K from other members). For FGOALS-g3-5 r1 the index alone does not settle the parent. `member_id` cannot be matched exactly either, because the `f` index can change.
@@ -80,13 +85,25 @@ Environment: `cmip7-arco` (`environment-cmip7.yml`).
 | 2026-12-19 | `UNSTRUCTURED_GRIDS` excluded in `select_grid`; longer error messages | Sections 4-6; GFDL request limit, historical end dates and parent labels from the full run |
 | 2026-12-19 | Download, retry, checkpoint and assembly code moved to `cmip7_utils.run`; `cmip7_n34.py` keeps only the average. No change in method: output identical for r1 of 3 models, `historical` and `scen7-h` | Section 1; CanESM6-0-MR open item |
 | 2026-12-22 | Members are read in time segments and only a failed segment is retried (`time_segments`, `reduce_segment`). Output identical for 6 saved members (6 models, all 4 outputs), including with failures injected | Sections 4-6; status after the update run |
+| 2026-12-23 | `--dry-run` added (`report`, `requested`, `download_size`). No change in method | Sections 2, 4 and 6; open items |
 
 ## Open items
 
 - **Status (2026-12-22).** 306 members, 13 models, 54 files: every current dataset in `EXPERIMENTS` except UKCM2a-0-HH. QC flags only the CanESM6-0-MR joins below and the late end of UKESM1-3-LL r4 (section 6).
-- **Withdrawn runs.** If all members of a model/experiment are retracted, its old combined file stays on disk. Decide whether a run should report or remove such files.
-- **UKCM2a-0-HH is not processed** (about 37 GB of transfer). Decide whether to include it. A run without `--source` would start it.
-- **`scen7-hl` is not in `EXPERIMENTS`.** ICON-XPP-1-1 had 5 members on 2026-12-22. Decide whether to add it; `vl-cf` and `SSP2-com-CMIP7` (FGOALS models) first need a check of what they are.
+- **Withdrawn runs.** If all members of a model/experiment are retracted, its old combined file stays on disk. `--dry-run` reports them. Decide whether a run should remove such files.
+- **TODO: decide whether to process UKCM2a-0-HH.** A run without `--source` would start it. The constraint is transfer, not disk: files are streamed nearly whole even for the Niño 3.4 box (section 6; this model's own chunk layout has not been checked). Catalog file sizes on 2026-12-23, 10 runs per variable:
+
+  | Output | Reads | GB |
+  |---|---|---|
+  | `n34` | `ts` | 36.6 |
+  | `n34r` | `ts` again | 36.6 |
+  | AR6 `tas` | `tas` | 34.9 |
+  | AR6 `pr` | `pr` | 62.1 |
+  | Total | | 170 |
+
+  `ts` for all other models together is about 46 GB. Rough time for everything: 3-8 hours, assuming the 6-16 MB/s seen for UKCM2-0-LL. Ways to reduce it: (1) compute `n34` and `n34r` in one pass, which saves 36.6 GB but needs a code change; (2) only `historical` and the scenarios, 7 runs and about 22 GB of `ts` per pass; (3) postpone `pr`. For ENSO alone, (1) and (2) together need about 22 GB.
+- **TODO: new data found 2026-12-23, not processed.** MRI-ESM3-4 `historical` r4 (`ts`, `tas`, `pr`): its only listed server, `esgf-node.ornl.gov`, returned 503 for all MRI-ESM3-4 `historical` files. AWI-ESM3-4-2-veg-HR `1pctCO2` r1: `ts` and `tas` are on `g129`, about 2.3 GB each; the `ts` header shows a regular 640 x 1296 grid, the `tas` header read timed out. Its `pr` is still only on the unstructured `g122`.
+- **`scen7-hl` is not in `EXPERIMENTS`.** On 2026-12-23 it had 10 members of ACCESS-ESM1-6 and 5 of ICON-XPP-1-1. Decide whether to add it; `vl-cf` and `SSP2-com-CMIP7` (FGOALS models) first need a check of what they are.
 - **CanESM6-0-MR r1i1p1f1 scenario joins.** The December 2021 to January 2022 step is 1.24-1.32 K in the three scenarios, above that historical run's largest December-to-January change (1.11 K). For `scen7-h`, the tropical mean changes by only -0.08 K at the join, so the step is not a tropics-wide offset, and the relative index keeps it (1.33 K). The cause is not established. Decide whether to accept the member or exclude it from joined series.
 
 ## Verification Snippet

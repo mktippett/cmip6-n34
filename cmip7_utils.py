@@ -94,6 +94,7 @@ def search_catalogs(branded_name, frequency="mon", region="glb", attempts=3):
             "parent_member_id": p.get("cmip7:parent_variant_label") or "",
             "dataset_id": dataset_id,
             "files": netcdf_files(copies),
+            "gigabytes": download_size(copies),
         })
     df = pd.DataFrame(rows)
     keys = ["institution_id", "source_id", "experiment_id", "member_id", "grid_label"]
@@ -115,6 +116,16 @@ def netcdf_files(copies):
                         and href not in urls:
                     urls.append(href)
     return files
+
+
+def download_size(copies):
+    """Total size in GB of a dataset's files; NaN if the catalogs omit any size."""
+    sizes = {}
+    for item in copies:
+        for name, asset in item["assets"].items():
+            if asset.get("type") == "application/netcdf":
+                sizes[name] = sizes.get(name) or asset.get("file:size")
+    return sum(size or np.nan for size in sizes.values()) / 1e9
 
 
 # Grids without lat/lon dimensions, where the same data are also published on a regular grid
@@ -363,6 +374,59 @@ def assemble(rows, outdir, prefix):
     return True
 
 
+def requested(rows, args):
+    """Apply --member and --max-members to one model/experiment, in numerical order."""
+    rows = sorted(rows, key=lambda r: member_key(r.member_id))
+    return [r for r in rows if not args.member or r.member_id in args.member][:args.max_members]
+
+
+def report(available, current, args, prefix):
+    """Print what a run would compute, and saved data that changed in the catalogs.
+
+    Writes nothing: neither the output directory nor the store is modified.
+    available is current restricted by --source and --experiment.
+    """
+    print("\nTo compute (whole files; retries and repeated reads not counted):")
+    total, n_todo, unknown = 0.0, 0, 0
+    for key, group in available.groupby(["institution_id", "source_id", "experiment_id"]):
+        todo = [r for r in requested(group.itertuples(), args)
+                if not member_path(args.outdir, r, prefix).exists()]
+        if not todo:
+            continue
+        sizes = [r.gigabytes for r in todo]
+        total += np.nansum(sizes)
+        unknown += int(np.isnan(sizes).sum())
+        n_todo += len(todo)
+        print(f"  {' '.join(key)}: {' '.join(r.member_id for r in todo)} ({np.nansum(sizes):.1f} GB)")
+    print(f"  Total: {n_todo} members, {total:.1f} GB"
+          + (f", plus {unknown} members of unknown size" if unknown else ""))
+
+    print("\nIn the output files but no longer current (withdrawn or replaced):")
+    ids, n_stale = set(current["dataset_id"]), 0
+    for path in sorted(args.outdir.glob(f"{prefix}_*.nc")):
+        with xr.open_dataset(path, decode_times=False) as ds:
+            for dataset_id in ds.dataset_id.values.tolist():
+                if dataset_id not in ids:
+                    n_stale += 1
+                    print(f"  {dataset_id}")
+    print(f"  Total: {n_stale}")
+
+    print("\nFile count changed under the same version (a rerun would not pick this up):")
+    n_changed = 0
+    storage = icechunk.local_filesystem_storage(str(args.store))
+    if args.store.exists() and icechunk.Repository.exists(storage):
+        repo = icechunk.Repository.open(storage)
+        stored = stored_paths(repo, current)
+        store = repo.readonly_session("main").store
+        for r in current.itertuples():
+            if group_path(r) in stored:
+                n_files = zarr.open_group(store, path=group_path(r), mode="r").attrs["n_files"]
+                if n_files != len(r.files):
+                    n_changed += 1
+                    print(f"  {r.dataset_id}: {n_files} stored, {len(r.files)} in the catalogs")
+    print(f"  Total: {n_changed}")
+
+
 def run(script, doc, prefix, variable, branded_name, units, reduce, default_dir):
     """Command-line driver shared by the CMIP7 scripts; returns the exit code.
 
@@ -379,8 +443,9 @@ def run(script, doc, prefix, variable, branded_name, units, reduce, default_dir)
     parser.add_argument("--time-limit", type=int, default=900, help="Seconds per attempt to read a segment")
     parser.add_argument("--outdir", type=Path, default=default_dir)
     parser.add_argument("--store", type=Path, default=STORE_DIR)
+    parser.add_argument("--dry-run", action="store_true",
+                        help="List new, withdrawn and changed data; download and write nothing")
     args = parser.parse_args()
-    (args.outdir / "members").mkdir(parents=True, exist_ok=True)
     dask.config.set(scheduler="threads", num_workers=args.connections)
 
     df = search_catalogs(branded_name)
@@ -392,6 +457,10 @@ def run(script, doc, prefix, variable, branded_name, units, reduce, default_dir)
             parser.error(f"no data for source_id: {', '.join(sorted(unknown))}")
         available = available[available["source_id"].isin(args.source)]
     print(f"Models: {available['source_id'].nunique()}, datasets: {len(available)}", flush=True)
+    if args.dry_run:
+        report(available, df, args, prefix)
+        return 0
+    (args.outdir / "members").mkdir(parents=True, exist_ok=True)
     repo = open_repository(available, args.store)
     stored = stored_paths(repo, available)
 
@@ -399,8 +468,7 @@ def run(script, doc, prefix, variable, branded_name, units, reduce, default_dir)
     n_written = n_existed = n_members = 0
     for key, group in available.groupby(["institution_id", "source_id", "experiment_id"]):
         rows = sorted(group.itertuples(), key=lambda r: member_key(r.member_id))
-        wanted = [r for r in rows if not args.member or r.member_id in args.member]
-        wanted = wanted[:args.max_members]
+        wanted = requested(rows, args)
         todo = [r for r in wanted if not member_path(args.outdir, r, prefix).exists()]
         print(f"\n{' '.join(key)}: {len(rows)} available, {len(wanted)} requested, "
               f"{len(todo)} to compute", flush=True)

@@ -452,6 +452,58 @@ def requested(rows, args):
     return [r for r in rows if not args.member or r.member_id in args.member][:args.max_members]
 
 
+def is_saved(row, outdir, prefix):
+    return member_path(outdir, row, prefix).exists()
+
+
+def stale_ids(current, outdir, prefix):
+    """Dataset IDs in the combined files that are no longer current in the catalogs."""
+    ids, stale = set(current["dataset_id"]), []
+    for path in sorted(outdir.glob(f"{prefix}_*.nc")):
+        with xr.open_dataset(path, decode_times=False) as ds:
+            stale += [i for i in ds.dataset_id.values.tolist() if i not in ids]
+    return stale
+
+
+def changed_file_counts(current, store_dir):
+    """(dataset ID, files stored, files in the catalogs) where the two numbers differ."""
+    storage = icechunk.local_filesystem_storage(str(store_dir))
+    if not (store_dir.exists() and icechunk.Repository.exists(storage)):
+        return []
+    repo = icechunk.Repository.open(storage)
+    stored = stored_paths(repo, current)
+    store = repo.readonly_session("main").store
+    counts = [(r.dataset_id, zarr.open_group(store, path=group_path(r), mode="r").attrs["n_files"],
+               len(r.files)) for r in current.itertuples() if group_path(r) in stored]
+    return [c for c in counts if c[1] != c[2]]
+
+
+def print_members(rows):
+    """List members and catalog file sizes by model and experiment, with a total."""
+    groups = {}
+    for r in rows:
+        groups.setdefault((r.institution_id, r.source_id, r.experiment_id), []).append(r)
+    for key, members in groups.items():
+        print(f"  {' '.join(key)}: {' '.join(r.member_id for r in members)} "
+              f"({np.nansum([r.gigabytes for r in members]):.1f} GB)")
+    sizes = [r.gigabytes for r in rows]
+    unknown = int(np.isnan(sizes).sum())
+    print(f"  Total: {len(rows)} members, {np.nansum(sizes):.1f} GB"
+          + (f", plus {unknown} members of unknown size" if unknown else ""))
+
+
+def print_saved_changes(stale, changed):
+    """List the results of stale_ids and changed_file_counts."""
+    print("\nIn the output files but no longer current (withdrawn or replaced):")
+    for dataset_id in stale:
+        print(f"  {dataset_id}")
+    print(f"  Total: {len(stale)}")
+    print("\nFile count changed under the same version (a rerun would not pick this up):")
+    for dataset_id, n_stored, n_catalog in changed:
+        print(f"  {dataset_id}: {n_stored} stored, {n_catalog} in the catalogs")
+    print(f"  Total: {len(changed)}")
+
+
 def report(available, current, args, prefix):
     """Print what a run would compute, and saved data that changed in the catalogs.
 
@@ -459,44 +511,13 @@ def report(available, current, args, prefix):
     available is current restricted by --source and --experiment.
     """
     print("\nTo compute (whole files; retries and repeated reads not counted):")
-    total, n_todo, unknown = 0.0, 0, 0
-    for key, group in available.groupby(["institution_id", "source_id", "experiment_id"]):
-        todo = [r for r in requested(group.itertuples(), args)
-                if not member_path(args.outdir, r, prefix).exists()]
-        if not todo:
-            continue
-        sizes = [r.gigabytes for r in todo]
-        total += np.nansum(sizes)
-        unknown += int(np.isnan(sizes).sum())
-        n_todo += len(todo)
-        print(f"  {' '.join(key)}: {' '.join(r.member_id for r in todo)} ({np.nansum(sizes):.1f} GB)")
-    print(f"  Total: {n_todo} members, {total:.1f} GB"
-          + (f", plus {unknown} members of unknown size" if unknown else ""))
-
-    print("\nIn the output files but no longer current (withdrawn or replaced):")
-    ids, n_stale = set(current["dataset_id"]), 0
-    for path in sorted(args.outdir.glob(f"{prefix}_*.nc")):
-        with xr.open_dataset(path, decode_times=False) as ds:
-            for dataset_id in ds.dataset_id.values.tolist():
-                if dataset_id not in ids:
-                    n_stale += 1
-                    print(f"  {dataset_id}")
-    print(f"  Total: {n_stale}")
-
-    print("\nFile count changed under the same version (a rerun would not pick this up):")
-    n_changed = 0
-    storage = icechunk.local_filesystem_storage(str(args.store))
-    if args.store.exists() and icechunk.Repository.exists(storage):
-        repo = icechunk.Repository.open(storage)
-        stored = stored_paths(repo, current)
-        store = repo.readonly_session("main").store
-        for r in current.itertuples():
-            if group_path(r) in stored:
-                n_files = zarr.open_group(store, path=group_path(r), mode="r").attrs["n_files"]
-                if n_files != len(r.files):
-                    n_changed += 1
-                    print(f"  {r.dataset_id}: {n_files} stored, {len(r.files)} in the catalogs")
-    print(f"  Total: {n_changed}")
+    todo = []
+    for _, group in available.groupby(["institution_id", "source_id", "experiment_id"]):
+        todo += [r for r in requested(group.itertuples(), args)
+                 if not is_saved(r, args.outdir, prefix)]
+    print_members(todo)
+    print_saved_changes(stale_ids(current, args.outdir, prefix),
+                        changed_file_counts(current, args.store))
 
 
 def run(script, doc, prefix, variable, branded_name, units, reduce, default_dir):

@@ -132,6 +132,7 @@ These scripts need their own environment, with pinned package versions:
 conda env create -f environment-cmip7.yml
 conda activate cmip7-arco
 
+python check_cmip7.py                                # what is new in the catalogs, for all outputs and experiments
 python cmip7_n34.py --dry-run                        # list new or changed data and sizes; writes nothing
 python cmip7_n34.py > run_cmip7_n34.log 2>&1         # all models
 python cmip7_n34.py --source CanESM6-0-MR            # one or more models
@@ -144,6 +145,8 @@ python cmip7_ar6.py --variable pr > run_cmip7_ar6_pr.log 2>&1
 
 python qc_cmip7_n34.py                               # QC check on n34 files, including scenario joins
 ```
+
+`check_cmip7.py` downloads no model data. It updates `cmip7_catalog_snapshot.csv`, the list of current datasets at the last check; commit that file to keep a history of what was published when.
 
 Rerun the same command to retry failures or pick up newly published members; finished members are skipped. Run only one instance at a time, because the local store does not support concurrent writers.
 

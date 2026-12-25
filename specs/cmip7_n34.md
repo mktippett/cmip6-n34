@@ -88,6 +88,7 @@ With `--dry-run`, the script stops after step 3 and prints three lists, writing 
 | 2026-12-22 | Members are read in time segments and only a failed segment is retried (`time_segments`, `reduce_segment`). Output identical for 6 saved members (6 models, all 4 outputs), including with failures injected | Sections 4-6; status after the update run |
 | 2026-12-23 | `--dry-run` added (`report`, `requested`, `download_size`). No change in method | Sections 2, 4 and 6; open items |
 | 2026-12-23 | Faster header reads: `HeaderStore`, `read_header`, `header_pool`, `submit_headers` and `collect_headers` replace `build_references`. References, metadata and coordinates identical for one file from each of 14 models; output identical for 4 saved members (`n34`, `n34r`, AR6 `pr`). In `NOTES.md`, the 2026-12-23 runs from AWI `tas` onward used this code before it was committed | Sections 4 and 5; status |
+| 2026-12-25 | `report` split into `is_saved`, `stale_ids`, `changed_file_counts`, `print_members` and `print_saved_changes`, shared with `check_cmip7.py`. `--dry-run` output identical, also on altered input | See `specs/check_cmip7.md` |
 
 ## Open items
 

@@ -1,5 +1,40 @@
 # Project Notes
 
+## 2026-12-24 — cmip7_ar6.py --variable pr
+- Git: a3c0a1a  |  Written: 1  |  Skipped (existed): 0
+- Dropped (NaN): 0
+- No members: 0
+
+## 2026-12-24 — cmip7_n34r.py
+- Git: a3c0a1a  |  Written: 1  |  Skipped (existed): 0
+- Dropped (NaN): 0
+- No members: 0
+
+## 2026-12-24 — cmip7_n34.py
+- Git: a3c0a1a  |  Written: 1  |  Skipped (existed): 0
+- Dropped (NaN): 0
+- No members: 0
+
+## 2026-12-24 — cmip7_n34.py (1 failed)
+- Git: a3c0a1a  |  Written: 0  |  Skipped (existed): 1
+- Dropped (NaN): 0
+- No members: 0
+
+## 2026-12-24 — cmip7_ar6.py --variable pr (1 failed)
+- Git: a3c0a1a  |  Written: 0  |  Skipped (existed): 1
+- Dropped (NaN): 0
+- No members: 0
+
+## 2026-12-24 — cmip7_n34r.py (1 failed)
+- Git: a3c0a1a  |  Written: 0  |  Skipped (existed): 1
+- Dropped (NaN): 0
+- No members: 0
+
+## 2026-12-24 — cmip7_n34.py (1 failed)
+- Git: a3c0a1a  |  Written: 0  |  Skipped (existed): 1
+- Dropped (NaN): 0
+- No members: 0
+
 ## 2026-12-23 — cmip7_ar6.py --variable pr (1 failed)
 - Git: 927172d  |  Written: 0  |  Skipped (existed): 1
 - Dropped (NaN): 0

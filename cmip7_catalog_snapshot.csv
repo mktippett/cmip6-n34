@@ -814,6 +814,7 @@ pr_tavg-u-hxy-u,MRI,MRI-ESM3-4,historical,r1i1p1f1,g208,20260710,1,2026-12-25
 pr_tavg-u-hxy-u,MRI,MRI-ESM3-4,historical,r2i1p1f1,g208,20260710,1,2026-12-25
 pr_tavg-u-hxy-u,MRI,MRI-ESM3-4,historical,r3i1p1f1,g208,20260710,1,2026-12-25
 pr_tavg-u-hxy-u,MRI,MRI-ESM3-4,historical,r4i1p1f1,g208,20260710,1,2026-12-25
+pr_tavg-u-hxy-u,MRI,MRI-ESM3-4,piControl,r1i1p1f1,g208,20260710,1,2026-12-26
 pr_tavg-u-hxy-u,NIMS-KMA,KACE-2-0-G,historical,r1i1p1f1,g110,20260820,1,2026-12-25
 pr_tavg-u-hxy-u,NIMS-KMA,KACE-2-0-G,historical,r2i1p1f1,g110,20260820,1,2026-12-25
 pr_tavg-u-hxy-u,NIMS-KMA,KACE-2-0-G,historical,r7i1p1f1,g110,20261020,1,2026-12-25
@@ -1780,6 +1781,7 @@ tas_tavg-h2m-hxy-u,MRI,MRI-ESM3-4,historical,r1i1p1f1,g208,20260710,1,2026-12-25
 tas_tavg-h2m-hxy-u,MRI,MRI-ESM3-4,historical,r2i1p1f1,g208,20260710,1,2026-12-25
 tas_tavg-h2m-hxy-u,MRI,MRI-ESM3-4,historical,r3i1p1f1,g208,20260710,1,2026-12-25
 tas_tavg-h2m-hxy-u,MRI,MRI-ESM3-4,historical,r4i1p1f1,g208,20260710,1,2026-12-25
+tas_tavg-h2m-hxy-u,MRI,MRI-ESM3-4,piControl,r1i1p1f1,g208,20260710,1,2026-12-26
 tas_tavg-h2m-hxy-u,NIMS-KMA,KACE-2-0-G,historical,r1i1p1f1,g110,20260820,1,2026-12-25
 tas_tavg-h2m-hxy-u,NIMS-KMA,KACE-2-0-G,historical,r2i1p1f1,g110,20260820,1,2026-12-25
 tas_tavg-h2m-hxy-u,NIMS-KMA,KACE-2-0-G,historical,r7i1p1f1,g110,20261020,1,2026-12-25
@@ -2746,6 +2748,7 @@ ts_tavg-u-hxy-u,MRI,MRI-ESM3-4,historical,r1i1p1f1,g208,20260710,1,2026-12-25
 ts_tavg-u-hxy-u,MRI,MRI-ESM3-4,historical,r2i1p1f1,g208,20260710,1,2026-12-25
 ts_tavg-u-hxy-u,MRI,MRI-ESM3-4,historical,r3i1p1f1,g208,20260710,1,2026-12-25
 ts_tavg-u-hxy-u,MRI,MRI-ESM3-4,historical,r4i1p1f1,g208,20260710,1,2026-12-25
+ts_tavg-u-hxy-u,MRI,MRI-ESM3-4,piControl,r1i1p1f1,g208,20260710,1,2026-12-26
 ts_tavg-u-hxy-u,NIMS-KMA,KACE-2-0-G,historical,r1i1p1f1,g110,20260820,1,2026-12-25
 ts_tavg-u-hxy-u,NIMS-KMA,KACE-2-0-G,historical,r2i1p1f1,g110,20260820,1,2026-12-25
 ts_tavg-u-hxy-u,NIMS-KMA,KACE-2-0-G,historical,r7i1p1f1,g110,20261020,1,2026-12-25

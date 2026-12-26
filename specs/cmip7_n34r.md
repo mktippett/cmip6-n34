@@ -60,7 +60,7 @@ assembly are in `cmip7_utils.run` (`specs/cmip7_n34.md`, section 4). For each me
 
 ## Open items
 
-- **Status (2026-12-24).** 308 members, 14 models, 55 files, now including AWI-ESM3-4-2-veg-HR `1pctCO2` and MRI-ESM3-4 `historical` r4. On 2026-12-22 all 306 members passed the snippet below, with `n34` identical to `cmip7_n34_data/`; the AWI and MRI members were checked separately (complete, no missing values, `n34` identical).
+- **Status (2026-12-26).** 309 members, 14 models, 56 files, now including AWI-ESM3-4-2-veg-HR `1pctCO2`, MRI-ESM3-4 `historical` r4 and MRI-ESM3-4 `piControl` r1 (computed from downloaded copies; see the open items in `specs/cmip7_n34.md`). On 2026-12-22 all 306 members passed the snippet below, with `n34` identical to `cmip7_n34_data/`; the AWI and MRI members were checked separately (complete, no missing values, `n34` identical).
 - **UKCM2a-0-HH was left out**, as for `cmip7_n34.py`.
 - **No QC script for these files.** `qc_cmip7_n34.py` checks only `n34`. Decide whether to extend it or add a separate script with the bounds in `qc_n34r.py`.
 

@@ -1,5 +1,75 @@
 # Project Notes
 
+## 2026-12-26 — cmip7_ar6.py --variable pr
+- Git: 493967e  |  Written: 1  |  Skipped (existed): 0
+- Dropped (NaN): 0
+- No members: 0
+
+## 2026-12-26 — cmip7_ar6.py --variable tas
+- Git: 493967e  |  Written: 1  |  Skipped (existed): 0
+- Dropped (NaN): 0
+- No members: 0
+
+## 2026-12-26 — cmip7_n34r.py
+- Git: 493967e  |  Written: 1  |  Skipped (existed): 0
+- Dropped (NaN): 0
+- No members: 0
+
+## 2026-12-26 — cmip7_n34.py
+- Git: 493967e  |  Written: 1  |  Skipped (existed): 0
+- Dropped (NaN): 0
+- No members: 0
+
+## 2026-12-26 — cmip7_n34.py (1 failed)
+- Git: 493967e  |  Written: 0  |  Skipped (existed): 1
+- Dropped (NaN): 0
+- No members: MRI MRI-ESM3-4 piControl
+
+## 2026-12-26 — cmip7_n34.py (1 failed)
+- Git: 493967e  |  Written: 0  |  Skipped (existed): 1
+- Dropped (NaN): 0
+- No members: MRI MRI-ESM3-4 piControl
+
+## 2026-12-26 — cmip7_n34.py (1 failed)
+- Git: 493967e  |  Written: 0  |  Skipped (existed): 1
+- Dropped (NaN): 0
+- No members: MRI MRI-ESM3-4 piControl
+
+## 2026-12-26 — cmip7_n34.py (1 failed)
+- Git: 493967e  |  Written: 0  |  Skipped (existed): 1
+- Dropped (NaN): 0
+- No members: MRI MRI-ESM3-4 piControl
+
+## 2026-12-26 — cmip7_n34.py (1 failed)
+- Git: 493967e  |  Written: 0  |  Skipped (existed): 1
+- Dropped (NaN): 0
+- No members: MRI MRI-ESM3-4 piControl
+
+## 2026-12-26 — cmip7_n34.py (1 failed)
+- Git: 493967e  |  Written: 0  |  Skipped (existed): 1
+- Dropped (NaN): 0
+- No members: MRI MRI-ESM3-4 piControl
+
+## 2026-12-26 — cmip7_ar6.py --variable pr (1 failed)
+- Git: a3bff6d  |  Written: 0  |  Skipped (existed): 1
+- Dropped (NaN): 0
+- No members: MRI MRI-ESM3-4 piControl
+
+## 2026-12-26 — cmip7_ar6.py --variable tas (1 failed)
+- Git: a3bff6d  |  Written: 0  |  Skipped (existed): 1
+- Dropped (NaN): 0
+- No members: MRI MRI-ESM3-4 piControl
+
+## 2026-12-26 — cmip7_n34r.py (1 failed)
+- Git: a3bff6d  |  Written: 0  |  Skipped (existed): 1
+- Dropped (NaN): 0
+- No members: MRI MRI-ESM3-4 piControl
+
+## 2026-12-26 — cmip7_n34.py (1 failed)
+- Git: a3bff6d  |  Written: 0  |  Skipped (existed): 1
+- Dropped (NaN): 0
+- No members: MRI MRI-ESM3-4 piControl
+
 ## 2026-12-24 — cmip7_ar6.py --variable pr
 - Git: a3c0a1a  |  Written: 1  |  Skipped (existed): 0
 - Dropped (NaN): 0

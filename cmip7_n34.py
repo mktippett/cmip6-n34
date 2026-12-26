@@ -16,7 +16,8 @@ BRANDED_NAME = "ts_tavg-u-hxy-u"  # all-surface monthly mean (CMIP6 Amon.ts)
 
 
 def reduce(ts):
-    n34 = n34_average(ts).compute()
+    # skipna=False: missing cells give NaN, so the driver drops the member
+    n34 = n34_average(ts, skipna=False).compute()
     n34.attrs = {"long_name": "Nino 3.4 surface temperature", "units": "K"}
     return n34.to_dataset(name="n34")
 

@@ -34,7 +34,7 @@ assembly are in `cmip7_utils.run` (`specs/cmip7_n34.md`, section 4). For each me
 3. `trop` = mean over 20°S-20°N, all longitudes, with weights cos(latitude) × ocean (`trop_average`).
 4. Compute both in one pass over the files.
 5. `n34r = n34 - trop`.
-6. Drop the member if any of the three series has a NaN.
+6. Drop the member if any of the three series has a NaN. A missing cell in the box, or a missing ocean cell in the tropical band, makes that month NaN (`skipna=False`); missing land cells do not matter.
 
 ## 5. Constants & Scientific Rationale
 
@@ -56,6 +56,7 @@ assembly are in `cmip7_utils.run` (`specs/cmip7_n34.md`, section 4). For each me
 | 2026-12-19 | Initial version. Tested on r1 of ACCESS-ESM1-6, CanESM6-0-MR and UKESM1-3-LL, `historical` and `scen7-h`: `n34` identical to `cmip7_n34_data/` | Spec created |
 | 2026-12-22 | Segment-level retries in `cmip7_utils.py`; output identical | See `specs/cmip7_n34.md`; status |
 | 2026-12-23 | Faster header reads in `cmip7_utils.py`; output identical for one saved member | See `specs/cmip7_n34.md`; status |
+| 2026-12-25 | Missing cells drop the member; assembly, catalog and read fixes in `cmip7_utils.py`. Output identical for CanESM5-1 `historical` r1 | Section 4; see `specs/cmip7_n34.md`, also for its open item on members saved earlier |
 
 ## Open items
 

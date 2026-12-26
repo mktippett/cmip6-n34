@@ -26,7 +26,7 @@ Environment: `cmip7-arco`.
 
 ## 4. Algorithm
 
-1. Search the catalogs for the three variables at the same time. Stop, leaving the snapshot as it was, if either catalog fails or a variable has no datasets.
+1. Search the catalogs for the three variables at the same time. Stop, leaving the snapshot as it was, if either catalog fails, returns no datasets, or returns far fewer than the other (`MIN_CATALOG_RATIO`, `specs/cmip7_n34.md`).
 2. For each output, apply the experiment list and grid selection of `cmip7_utils.run`, then list members without a checkpoint file. Members matched by `known_exception` are counted on a separate line. Withdrawn data and file counts are found by the functions `--dry-run` uses.
 3. Compare all current datasets with the snapshot, matching on every column except `version`, `n_files` and `first_seen`. Report datasets added, withdrawn, with a new version, and with a different number of files under the same version. Mark experiments outside `EXPERIMENTS`.
 4. Save the new snapshot if anything differs. `first_seen` is kept while the version is unchanged; otherwise it is the date of the check.
@@ -43,7 +43,7 @@ Environment: `cmip7-arco`.
 - **`first_seen` is a check date, not a publication date.** For datasets in the first snapshot (2026-12-25) it means "on or before".
 - **Changes are reported once**, because the snapshot is then updated. Use `git diff cmip7_catalog_snapshot.csv` to see them again until it is committed. Members to compute are listed at every check until they are computed.
 - **Withdrawn datasets leave the snapshot**; earlier versions of the file in git keep them. If one returns, it counts as added.
-- **An incomplete answer that raises no error** would appear as withdrawals. Check the dataset counts printed first, and rerun, before believing a large number.
+- **A slightly incomplete answer** (above `MIN_CATALOG_RATIO`), or one equally incomplete in both catalogs, would appear as withdrawals. Check the dataset counts printed first, and rerun, before believing a large number.
 - **Known exceptions do not affect the snapshot comparison**, so new UKCM2a-0-HH runs are still reported there.
 - **Exit code is 0 when changes are found**; it is nonzero only on an error.
 
@@ -52,6 +52,7 @@ Environment: `cmip7-arco`.
 | Date | Code change | Spec updated |
 |---|---|---|
 | 2026-12-25 | Initial version | Spec created. Baseline: 2,898 datasets |
+| 2026-12-25 | Stops on partial catalog answers; lists members on unused grids (both in `cmip7_utils.py`). No change in the reported data | Sections 4 and 6 |
 
 ## Verification Snippet
 

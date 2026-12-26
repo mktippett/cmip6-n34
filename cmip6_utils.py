@@ -106,14 +106,15 @@ def open_member(zstore_path):
     return standardize_lonlat(ds)
 
 
-def n34_average(x):
+def n34_average(x, skipna=None):
     """Cosine-latitude-weighted mean over the Niño 3.4 box (190-240°E, 5°S-5°N).
 
     Unmasked: the Niño 3.4 box is 100% ocean on every model grid checked, so a
     land mask would be a no-op here (unlike trop_average, which needs one).
+    skipna=False: any missing cell in the box gives NaN.
     """
     box = x.sortby("lat").sel(lon=N34_LON, lat=N34_LAT)
-    y = box.weighted(np.cos(np.deg2rad(box.lat))).mean(["lon", "lat"])
+    y = box.weighted(np.cos(np.deg2rad(box.lat))).mean(["lon", "lat"], skipna=skipna)
     y.attrs = x.attrs.copy()
     return y
 
@@ -133,14 +134,16 @@ def ocean_mask(lon, lat):
     return land.mask(lon, lat).isnull()
 
 
-def trop_average(x, ocean):
+def trop_average(x, ocean, skipna=None):
     """Cosine-latitude-weighted, ocean-masked mean over 20°S-20°N, all longitudes.
 
     x:     DataArray (..., lat, lon), sorted ascending by lat.
     ocean: boolean DataArray (lat, lon), True = ocean (see ocean_mask), on the
            same grid as x, already sorted to match.
+    skipna=False: any missing ocean cell gives NaN; missing land cells do not matter.
     """
     weights = np.cos(np.deg2rad(x.lat)) * ocean
-    y = x.sel(lat=TROP_LAT).weighted(weights.sel(lat=TROP_LAT)).mean(["lon", "lat"])
+    field = x if skipna is None else x.where(ocean, 0)  # NaN times zero weight is NaN
+    y = field.sel(lat=TROP_LAT).weighted(weights.sel(lat=TROP_LAT)).mean(["lon", "lat"], skipna=skipna)
     y.attrs = x.attrs.copy()
     return y

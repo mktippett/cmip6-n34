@@ -10,7 +10,7 @@ import multiprocessing
 import re
 import signal
 import time
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -42,6 +42,7 @@ TIME_DECODER = xr.coders.CFDatetimeCoder(use_cftime=True)
 ATTEMPTS = 3  # reads per segment
 SEGMENT_CHUNKS = 40  # time chunks per segment
 HEADER_PROCESSES = 4  # most files whose headers are read at once
+MIN_CATALOG_RATIO = 0.9  # smallest accepted ratio of the two catalogs' dataset counts
 
 
 # --- Catalog ---------------------------------------------------------------
@@ -54,14 +55,14 @@ def member_key(member_id):
 def search_catalogs(branded_name, frequency="mon", region="glb", attempts=3):
     """Return one row per current dataset found in the East or West catalog.
 
-    Both catalogs must answer: they are not identical, so a partial search could
-    silently remove members from the output.
+    Both catalogs must answer, with similar numbers of datasets: they are not
+    identical, so a partial search could silently remove members from the output.
     """
     query = {"variable_branded_name": branded_name, "frequency": frequency, "region": region}
     cql = {"op": "and", "args": [
         {"op": "=", "args": [{"property": f"properties.cmip7:{k}"}, v]} for k, v in query.items()
     ]}
-    found = {}
+    found, counts = {}, {}
     for url in STAC_URLS:
         for attempt in range(attempts):
             try:
@@ -69,14 +70,19 @@ def search_catalogs(branded_name, frequency="mon", region="glb", attempts=3):
                     collections=["CMIP7"], filter=cql, filter_lang="cql2-json",
                     method="POST", limit=200,
                 ).items_as_dicts())
+                if not items:
+                    raise ValueError("the catalog returned no datasets")
                 break
             except Exception as err:
                 if attempt == attempts - 1:
                     raise RuntimeError(f"Catalog search failed: {url}") from err
                 time.sleep(5 * 2**attempt)
         print(f"{url}: {len(items)} datasets")
+        counts[url] = len(items)
         for item in items:
             found.setdefault(item["id"], []).append(item)
+    if min(counts.values()) < MIN_CATALOG_RATIO * max(counts.values()):
+        raise RuntimeError(f"Catalogs disagree, one may be incomplete: {counts}")
 
     rows = []
     for dataset_id, copies in found.items():
@@ -136,7 +142,11 @@ UNSTRUCTURED_GRIDS = {("IPSL-CM7A", "g243")}
 
 
 def select_grid(df):
-    """Keep one regular grid per model: the one with the most datasets (ties: first label)."""
+    """Keep one regular grid per model: the one with the most datasets (ties: first label).
+
+    Prints the members that are published only on a grid that is not kept.
+    """
+    published = df
     unstructured = pd.MultiIndex.from_frame(df[["source_id", "grid_label"]]).isin(UNSTRUCTURED_GRIDS)
     df = df[~unstructured]
     counts = (
@@ -144,7 +154,15 @@ def select_grid(df):
         .sort_values(["n", "grid_label"], ascending=[False, True])
     )
     best = counts.drop_duplicates(["institution_id", "source_id"]).drop(columns="n")
-    return df.merge(best, on=["institution_id", "source_id", "grid_label"])
+    selected = df.merge(best, on=["institution_id", "source_id", "grid_label"])
+
+    member = ["institution_id", "source_id", "experiment_id", "member_id"]
+    kept = pd.MultiIndex.from_frame(selected[member])
+    lost = published[~pd.MultiIndex.from_frame(published[member]).isin(kept)]
+    for key, group in lost.groupby(["source_id", "experiment_id", "grid_label"]):
+        print(f"WARNING: not processed, published only on another grid: {' '.join(key)}: "
+              f"{' '.join(sorted(group['member_id'], key=member_key))}")
+    return selected
 
 
 # --- Virtual store ---------------------------------------------------------
@@ -255,7 +273,8 @@ def read_header(name, urls, variable):
                 url, registry=registry, parser=HDFParser(),
                 loadable_variables=COORDS + TIME_BOUNDS,
             )
-            return vds[[variable] + [b for b in TIME_BOUNDS if b in vds.variables]]
+            vds = vds[[variable] + [b for b in TIME_BOUNDS if b in vds.variables]]
+            return vds.assign_attrs(source_host=host(url))
         except Exception as err:
             errors.append(f"{type(err).__name__}: {str(err)[:150]}")
             time.sleep(5)
@@ -284,18 +303,22 @@ def collect_headers(futures):
 
 
 def store_member(repo, row, parts):
-    """Write one member's references as a single commit.
+    """Write one member's references as a single commit, replacing any stored before.
 
     Each file is its own group: files cannot be joined into one array when their
     length is not a multiple of the time chunk. open_member() joins them.
     """
     session = repo.writable_session("main")
     path = group_path(row)
+    root = zarr.open_group(session.store, mode="a")
+    if path in root:
+        del root[path]
     for n, part in enumerate(parts):
         part.vz.to_icechunk(session.store, group=f"{path}/part{n:04d}")
     group = zarr.open_group(session.store, path=path, mode="a")
     group.attrs.update({
         "dataset_id": row.dataset_id, "n_files": len(parts),
+        "hosts": sorted({part.attrs["source_host"] for part in parts}),
         "icechunk": icechunk.__version__, "virtualizarr": virtualizarr.__version__,
     })
     session.commit(f"add {row.dataset_id}")
@@ -387,15 +410,22 @@ def time_segments(da):
 
 
 def reduce_segment(segment, limit, reduce):
-    """Stream and reduce one segment, retrying if the read fails or stalls."""
+    """Stream and reduce one segment, retrying if the read fails or stalls.
+
+    Each attempt has its own threads: a stalled read keeps its thread after the time
+    limit, and in a shared pool it would block the next attempt.
+    """
     for attempt in range(ATTEMPTS):
+        pool = ThreadPoolExecutor(dask.config.get("num_workers"))
         try:
-            with time_limit(limit):
+            with dask.config.set(pool=pool), time_limit(limit):
                 return reduce(segment)
         except Exception:
             if attempt == ATTEMPTS - 1:
                 raise
-            time.sleep(10 * 2**attempt)
+        finally:
+            pool.shutdown(wait=False, cancel_futures=True)
+        time.sleep(10 * 2**attempt)
 
 
 def compute_member(repo, row, path, limit, variable, units, reduce):
@@ -417,19 +447,85 @@ def compute_member(repo, row, path, limit, variable, units, reduce):
     write_atomic(ds, path)
 
 
+def compute_from_replicas(repo, row, pool, variable, compute):
+    """Run compute(); if the data cannot be read, retry with references to other servers.
+
+    The stored references name one server per file. New references replace them only
+    after every header has been read from the other server.
+    """
+    try:
+        return compute()
+    except (BadData, ValueError):  # a problem with the data, not with the server
+        raise
+    except Exception as err:
+        error = err
+    group = zarr.open_group(repo.readonly_session("main").store, path=group_path(row), mode="r")
+    used = set(group.attrs.get("hosts", []))  # not recorded before 2026-12-25: try every server
+    hosts = dict.fromkeys(host(u) for urls in row.files.values() for u in urls)
+    if len(hosts) == 1:
+        raise error
+    for name in hosts:
+        if name in used:
+            continue
+        print(f"  {row.member_id} read failed ({type(error).__name__}); trying {name}", flush=True)
+        files = {f: [u for u in urls if host(u) == name] or urls for f, urls in row.files.items()}
+        try:
+            replica = row._replace(files=files)
+            store_member(repo, replica, collect_headers(submit_headers(pool, replica, variable)))
+            return compute()
+        except (BadData, ValueError):
+            raise
+        except Exception as err:
+            error = err
+    raise error
+
+
+def members_to_combine(rows, old, outdir, prefix):
+    """Rows to combine, in member order: each member's current version if it is saved.
+
+    A member of the existing file (old) whose current version is not saved keeps the
+    version it has there. Members no longer in the catalogs (not in rows) are left out.
+    """
+    combine = []
+    for r in sorted(rows, key=lambda r: member_key(r.member_id)):
+        if not is_saved(r, outdir, prefix) and old is not None and r.member_id in old.member_id:
+            m = old.sel(member_id=r.member_id)
+            r = r._replace(**{name: m[name].item() for name in (
+                "grid_label", "version", "dataset_id", "parent_experiment_id", "parent_member_id")})
+            print(f"  {r.member_id} WARNING: current version not saved, keeping {r.dataset_id}")
+            combine.append(r)
+        elif is_saved(r, outdir, prefix):
+            combine.append(r)
+    return combine
+
+
 def assemble(rows, outdir, prefix):
-    """Combine saved members of one model/experiment. True if rewritten, None if empty."""
-    rows = sorted((r for r in rows if member_path(outdir, r, prefix).exists()),
-                  key=lambda r: member_key(r.member_id))
-    if not rows:
-        return None
+    """Combine saved members of one model/experiment. True if rewritten, None if empty.
+
+    Rewritten if the datasets changed or a member was saved after the combined file.
+    """
     r0 = rows[0]
     path = outdir / f"{prefix}_{r0.institution_id}_{r0.source_id}_{r0.experiment_id}.nc"
-    ids = [r.dataset_id for r in rows]
+    old = None
     if path.exists():
-        with xr.open_dataset(path, decode_times=TIME_DECODER) as old:
-            if old.dataset_id.values.tolist() == ids:
-                return False
+        with xr.open_dataset(path, decode_times=False) as ds:
+            old = ds[["dataset_id", "grid_label", "version", "parent_experiment_id",
+                      "parent_member_id"]].load()
+    rows = members_to_combine(rows, old, outdir, prefix)
+    if not rows:
+        return None
+    ids = [r.dataset_id for r in rows]
+    if lost := [r.member_id for r in rows if not is_saved(r, outdir, prefix)]:
+        print(f"  WARNING: {path.name} not updated, no saved member file for {' '.join(lost)}")
+        return False
+    if old is not None:
+        written = path.stat().st_mtime_ns
+        newer = any(member_path(outdir, r, prefix).stat().st_mtime_ns > written for r in rows)
+        if old.dataset_id.values.tolist() == ids and not newer:
+            return False
+        withdrawn = set(old.member_id.values.tolist()) - {r.member_id for r in rows}
+        if withdrawn:
+            print(f"  Removed, no longer in the catalogs: {' '.join(sorted(withdrawn, key=member_key))}")
     members = [xr.load_dataset(member_path(outdir, r, prefix), decode_times=TIME_DECODER) for r in rows]
     ds = xr.concat(members, dim="member_id", join="outer")
     ds = ds.assign_coords(
@@ -498,7 +594,7 @@ def print_saved_changes(stale, changed):
     for dataset_id in stale:
         print(f"  {dataset_id}")
     print(f"  Total: {len(stale)}")
-    print("\nFile count changed under the same version (a rerun would not pick this up):")
+    print("\nFile count changed under the same version (to update, delete the member's file in members/ and rerun):")
     for dataset_id, n_stored, n_catalog in changed:
         print(f"  {dataset_id}: {n_stored} stored, {n_catalog} in the catalogs")
     print(f"  Total: {len(changed)}")
@@ -555,7 +651,9 @@ def run(script, doc, prefix, variable, branded_name, units, reduce, default_dir)
         return 0
     (args.outdir / "members").mkdir(parents=True, exist_ok=True)
     repo = open_repository(available, args.store)
-    stored = stored_paths(repo, available)
+    # References with an outdated number of files are read again if the member is computed
+    changed = {dataset_id for dataset_id, _, _ in changed_file_counts(available, args.store)}
+    stored = stored_paths(repo, available[~available["dataset_id"].isin(changed)])
 
     dropped, failed, empty = [], [], []
     n_written = n_existed = n_members = 0
@@ -574,8 +672,9 @@ def run(script, doc, prefix, variable, branded_name, units, reduce, default_dir)
                     if r.member_id in references:
                         # Commits stay in this thread: local stores do not support concurrent ones
                         store_member(repo, r, collect_headers(references[r.member_id]))
-                    compute_member(repo, r, member_path(args.outdir, r, prefix),
-                                   args.time_limit, variable, units, reduce)
+                    compute_from_replicas(repo, r, pool, variable, lambda: compute_member(
+                        repo, r, member_path(args.outdir, r, prefix),
+                        args.time_limit, variable, units, reduce))
                     n_members += 1
                     print(f"  {r.member_id} ok ({time.time() - start:.0f} s)", flush=True)
                 except BadData as err:

@@ -1,9 +1,11 @@
 """Compare two directories of NetCDF files for structural and numerical agreement.
 
 Members are matched by member_id, so their order may differ. Other coordinates, and the
-positions of missing values, must be identical.
+positions of missing values, must be identical. Tolerances are absolute, in the
+variable's units (see TOLERANCES); --tol sets one value for all variables.
 """
 
+import argparse
 import sys
 from pathlib import Path
 
@@ -11,6 +13,8 @@ import numpy as np
 import xarray as xr
 
 DECODER = xr.coders.CFDatetimeCoder(use_cftime=True)
+TOLERANCE = 1e-6  # temperatures in K or degC
+TOLERANCES = {"pr": 1e-9, "pr_global": 1e-9}  # kg m-2 s-1; typical values are near 3e-5
 
 
 def compare_variable(ref, new, tol):
@@ -34,7 +38,7 @@ def compare_variable(ref, new, tol):
     return f"max diff {diff:.2e} > tol {tol:.2e}" if diff > tol else None
 
 
-def compare_dirs(ref_dir, new_dir, tol=1e-6):
+def compare_dirs(ref_dir, new_dir, tol=None):
     ref_dir, new_dir = Path(ref_dir), Path(new_dir)
     ref_files = {f.name for f in ref_dir.glob("*.nc")}
     new_files = {f.name for f in new_dir.glob("*.nc")}
@@ -53,7 +57,8 @@ def compare_dirs(ref_dir, new_dir, tol=1e-6):
         with xr.open_dataset(ref_dir / name, decode_times=DECODER) as ref, \
                 xr.open_dataset(new_dir / name, decode_times=DECODER) as new:
             for var in ref.data_vars:
-                problem = (compare_variable(ref[var], new[var], tol) if var in new.data_vars
+                limit = TOLERANCES.get(var, TOLERANCE) if tol is None else tol
+                problem = (compare_variable(ref[var], new[var], limit) if var in new.data_vars
                            else "missing from new")
                 if problem:
                     failures.append(f"{name}/{var}: {problem}")
@@ -64,11 +69,17 @@ def compare_dirs(ref_dir, new_dir, tol=1e-6):
         for f in failures:
             print(f"  {f}")
     elif common:
-        print(f"All {len(common)} common files match within tol={tol:.0e}.")
+        print(f"All {len(common)} common files match within "
+              + ("the default tolerances." if tol is None else f"tol={tol:.0e}."))
     else:
         print("No common files to compare.")
     return bool(common) and not failures and not missing
 
 
 if __name__ == "__main__":
-    sys.exit(0 if compare_dirs(sys.argv[1], sys.argv[2]) else 1)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("ref_dir")
+    parser.add_argument("new_dir")
+    parser.add_argument("--tol", type=float, help="Absolute tolerance for all variables")
+    args = parser.parse_args()
+    sys.exit(0 if compare_dirs(args.ref_dir, args.new_dir, args.tol) else 1)

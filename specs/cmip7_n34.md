@@ -31,17 +31,20 @@ Environment: `cmip7-arco` (`environment-cmip7.yml`).
 
 ## 4. Algorithm
 
-1. Search both catalogs and merge by dataset ID. If either fails after 3 attempts, stop.
+1. Search both catalogs and merge by dataset ID. Stop if either fails or returns no datasets after 3 attempts, or if one returns fewer than `MIN_CATALOG_RATIO` times as many datasets as the other.
 2. Remove a dataset if either catalog marks it retracted or not latest; keep the highest version.
-3. Remove the grids in `UNSTRUCTURED_GRIDS`, then keep one grid per model: the one with the most datasets over `EXPERIMENTS` (ties: first label alphabetically).
+3. Remove the grids in `UNSTRUCTURED_GRIDS`, then keep one grid per model: the one with the most datasets over `EXPERIMENTS` (ties: first label alphabetically). Print a warning listing any members published only on a grid that is not kept.
 4. For each model and experiment, process members that have no checkpoint file, in numerical order:
    1. Read each file's header with VirtualiZarr and store the chunk references, one group per file, one commit per member. `time`, its bounds, `lat` and `lon` are stored as real values. Up to `HEADER_PROCESSES` files are read at once, in separate processes, and the coordinates are taken from header blocks already in memory when possible (`HeaderStore`). If one file fails, the member's remaining header reads are canceled.
    2. Open the groups lazily. Require a regular lat/lon grid, units of K, time labels in the same month as the start of their time bounds, and equal coordinates across files (within 1e-3°).
    3. Replace dates by no-leap dates on day 15 of the same month, concatenate the files in time, and convert longitude to 0-360° if needed.
    4. Drop the member if any month is missing or repeated.
-   5. Split the record into segments of at most `SEGMENT_CHUNKS` whole time chunks. Stream and reduce each one, retrying only the segment that failed, then concatenate. The average is `n34_average` (from `cmip6_utils.py`): mean over 190-240°E, 5°S-5°N with weights cos(latitude).
-   6. Drop the member if any value is NaN. Otherwise save the checkpoint.
-5. Combine all checkpointed members that are current in the catalog into the model/experiment file. Rewrite it only if its list of dataset IDs changed.
+   5. Split the record into segments of at most `SEGMENT_CHUNKS` whole time chunks. Stream and reduce each one, retrying only the segment that failed, then concatenate. Each attempt uses new threads. If a segment still fails and the catalogs list other servers for the files, read the headers from the next server, replace the stored references and compute the member again. The average is `n34_average` (from `cmip6_utils.py`): mean over 190-240°E, 5°S-5°N with weights cos(latitude).
+   6. Drop the member if any value is NaN. A missing cell in the box makes that month NaN (`skipna=False`). Otherwise save the checkpoint.
+5. Combine the members that are current in the catalog into the model/experiment file:
+   1. Use each member's current version if it has a checkpoint. If it does not, but the existing combined file has the member, keep the version that is there and print a warning.
+   2. Leave out members that are no longer in the catalogs, and print their names.
+   3. Rewrite the file only if its list of dataset IDs changed or a checkpoint is newer than the file. If the checkpoint of a kept version is missing, leave the file as it is and print a warning.
 
 With `--dry-run`, the script stops after step 3 and prints three lists, writing nothing: members a run would compute, with catalog file sizes; dataset IDs in the combined files that are no longer current; and datasets whose number of files differs from the stored references under the same version.
 
@@ -59,6 +62,7 @@ With `--dry-run`, the script stops after step 3 and prints three lists, writing 
 | `HEADER_PROCESSES` | 4 | Engineering choice. Processes, because threads gained little (2.0 to 1.5 s per file on the CEDA server), probably because h5py runs one call at a time. With block reuse (3 requests per file instead of 11), 4 processes took 2.3 s per file on the DKRZ server and 0.3 s on CEDA, against 15-22 s and 2 s before (small samples, 2026-12-23) |
 | `--time-limit` | 900 s per attempt, 3 attempts per segment | Engineering choice so that a stalled server cannot block a run |
 | `SEGMENT_CHUNKS` | 40 | Engineering choice: short enough that a lost connection repeats little, long enough to keep 8 connections busy. Whole chunks, so none is transferred for two segments |
+| `MIN_CATALOG_RATIO` | 0.9 | Engineering choice, to stop on a partial catalog answer. The two catalogs listed equal numbers of datasets for `ts` (1,084 each) on 2026-12-25 |
 | Pinned package versions | `environment-cmip7.yml` | Versions tested 2026-12-19; Icechunk's interface differs between 2.0.6 and 2.5.0 |
 
 ## 6. Edge Cases & Error Handling
@@ -68,13 +72,14 @@ With `--dry-run`, the script stops after step 3 and prints three lists, writing 
 - **No checksum.** Byte-range reads cannot use the catalog's whole-file checksums. Icechunk records when the references were made, to detect files changed later.
 - **Dropped vs. failed.** Dropped = incomplete published data. Failed = network or format problem; the exit code is 1. Both are retried on the next run.
 - **`--dry-run` does not contact the data servers.** It also lists members whose server is down or whose grid cannot be used. `--source`, `--experiment`, `--member` and `--max-members` restrict only the first list; the other two always cover all models.
-- **Files added under the same version** are not picked up by a rerun, because the saved member and its references are reused. `--dry-run` reports them.
+- **Files added under the same version** are not picked up by a rerun alone, because the saved member is reused. `--dry-run` reports them. To update, delete the member's file in `members/` and rerun: references with an outdated number of files are read again, and the combined file is rewritten.
+- **Other servers.** On 2026-12-25 the catalogs listed a second server only for some ACCESS-ESM1-6 `ts` files; `tas` and `pr` were not checked. Errors in the data themselves (`ValueError`, incomplete data) do not trigger a change of server. The servers used are stored with the references (`hosts`); for references made before 2026-12-25 every listed server is tried.
 - **Reductions must treat months independently**, because they are applied one time segment at a time.
 - **GFDL limits request rates.** Its server returned 503 errors after about 95 requests in quick succession, with 8 and with 2 connections (2026-12-19). GFDL-ESM4p5 has many small files, so it exceeds this. `--connections 1` completed both runs. The setting is not automatic: run GFDL-ESM4p5 separately.
 - **Do not join runs by `parent_member_id` alone.** It is copied from the catalog, and some values are doubtful (2026-12-19): UKESM1-3-LL scenarios r1, r3 and r4 name `f1` historical runs that are not published (the published ones are `f2`), and FGOALS-g3-5 scenarios r1 to r6 all name r1i1p1f1 (r7 to r12 name their own number). In the pilot, matching by realization number gave small steps at the join (UKESM1-3-LL at most 0.23 K, against 0.8-3.3 K from other members). For FGOALS-g3-5 r1 the index alone does not settle the parent. `member_id` cannot be matched exactly either, because the `f` index can change.
 - **Historical runs can end after 2021-12.** UKESM1-3-LL r4i1p1f2 ends 2022-02 and CAS-ESM2-1-CSM r1 ends 2022-11 (an incomplete year). The output keeps every published month; select `time` up to 2021-12 before joining a scenario.
 - **Members of different length** are padded with NaN in the combined file; use `dropna("time")` per member.
-- **New versions** get a new checkpoint and group; the old ones remain on disk but are not used.
+- **New versions** get a new checkpoint and group. The old checkpoint stays in the combined file until the new one is saved (section 4, step 5); after that it remains on disk but is not used.
 - **One process at a time.** A local Icechunk store does not support concurrent commits.
 - **`pangeo-2025` cannot read the store.** Its xarray (2025.3.1) fails on Zarr v3 `_FillValue` attributes with its zarr (3.2.1).
 
@@ -89,10 +94,12 @@ With `--dry-run`, the script stops after step 3 and prints three lists, writing 
 | 2026-12-23 | `--dry-run` added (`report`, `requested`, `download_size`). No change in method | Sections 2, 4 and 6; open items |
 | 2026-12-23 | Faster header reads: `HeaderStore`, `read_header`, `header_pool`, `submit_headers` and `collect_headers` replace `build_references`. References, metadata and coordinates identical for one file from each of 14 models; output identical for 4 saved members (`n34`, `n34r`, AR6 `pr`). In `NOTES.md`, the 2026-12-23 runs from AWI `tas` onward used this code before it was committed | Sections 4 and 5; status |
 | 2026-12-25 | `report` split into `is_saved`, `stale_ids`, `changed_file_counts`, `print_members` and `print_saved_changes`, shared with `check_cmip7.py`. `--dry-run` output identical, also on altered input | See `specs/check_cmip7.md` |
+| 2026-12-25 | Fixes after a code review: replaced members kept until recomputed and recomputed members combined (`members_to_combine`, `assemble`); partial catalog answers stop the run; new threads for each read attempt; other servers tried (`compute_from_replicas`); outdated references read again; missing cells drop the member; warning for members on unused grids. Tested with synthetic data and local servers; output identical for CanESM5-1 `historical` r1 (all 4 outputs) | Sections 4-6; open items |
 
 ## Open items
 
 - **Status (2026-12-24).** 308 members, 14 models, 55 files: every current dataset in `EXPERIMENTS` except UKCM2a-0-HH. MRI-ESM3-4 `historical` r4 was added on 2026-12-24. The dry run that day found no other new, withdrawn or changed data, and neither did the check on 2026-12-25. QC flags only the CanESM6-0-MR joins below and the late end of UKESM1-3-LL r4 (section 6).
+- **Missing `ts` cells in members saved before 2026-12-25.** The averages then skipped missing cells, so a gap in the box or the tropical ocean would not have been noticed. None is known, but the source files were not checked; only a recomputation (about 46 GB of `ts`, without UKCM2a-0-HH) would show it. Decide whether that is worthwhile.
 - **Withdrawn runs.** If all members of a model/experiment are retracted, its old combined file stays on disk. `--dry-run` reports them. Decide whether a run should remove such files.
 - **TODO: decide whether to process UKCM2a-0-HH.** A run without `--source` would start it. The constraint is transfer, not disk: files are streamed nearly whole even for the Niño 3.4 box (section 6; this model's own chunk layout has not been checked). Catalog file sizes on 2026-12-23, 10 runs per variable:
 

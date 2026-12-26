@@ -40,7 +40,7 @@ python qc_n34r.py                         # QC check on n34r files
 python qc_ar6.py ar6_data                 # QC check on any AR6 directory (also LENS2, CMIP7)
 python qc_ar6.py ar6_data --recompute     # also recompute one month per member (CMIP6 only)
 python test_ar6.py                        # validate AR6 output against ATLAS
-python compare_outputs.py n34_data/ /tmp/ # diff two output directories
+python compare_outputs.py n34_data/ /tmp/ # diff two output directories (--tol sets the tolerance)
 ```
 
 ### Output

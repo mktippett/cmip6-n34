@@ -22,7 +22,9 @@ def reduce(ts):
     # Built per member: a mask from another member's coordinates can silently misalign
     ocean = ocean_mask(ts.lon, ts.lat)
     # One compute() so the files are streamed once for both averages
-    ds = xr.Dataset({"n34": n34_average(ts), "trop": trop_average(ts, ocean)}).compute()
+    # skipna=False: missing cells give NaN, so the driver drops the member
+    ds = xr.Dataset({"n34": n34_average(ts, skipna=False),
+                     "trop": trop_average(ts, ocean, skipna=False)}).compute()
     ds["n34r"] = ds.n34 - ds.trop
     ds.n34.attrs = {"long_name": "Nino 3.4 surface temperature", "units": "K"}
     ds.trop.attrs = {"long_name": "Tropical-mean surface temperature", "units": "K",

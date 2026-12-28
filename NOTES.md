@@ -1,5 +1,45 @@
 # Project Notes
 
+## 2026-12-27 — cmip7_ar6.py --variable pr
+- Git: a3e1751  |  Written: 2  |  Skipped (existed): 0
+- Dropped (NaN): 0
+- No members: 0
+
+## 2026-12-27 — cmip7_ar6.py --variable tas
+- Git: a3e1751  |  Written: 2  |  Skipped (existed): 0
+- Dropped (NaN): 0
+- No members: 0
+
+## 2026-12-27 — cmip7_n34r.py
+- Git: a3e1751  |  Written: 2  |  Skipped (existed): 0
+- Dropped (NaN): 0
+- No members: 0
+
+## 2026-12-27 — cmip7_n34.py
+- Git: a3e1751  |  Written: 2  |  Skipped (existed): 0
+- Dropped (NaN): 0
+- No members: 0
+
+## 2026-12-27 — cmip7_ar6.py --variable pr (2 failed)
+- Git: a3e1751  |  Written: 0  |  Skipped (existed): 0
+- Dropped (NaN): 0
+- No members: MRI MRI-ESM3-4 1pctCO2, MRI MRI-ESM3-4 abrupt-4xCO2
+
+## 2026-12-27 — cmip7_ar6.py --variable tas (2 failed)
+- Git: a3e1751  |  Written: 0  |  Skipped (existed): 0
+- Dropped (NaN): 0
+- No members: MRI MRI-ESM3-4 1pctCO2, MRI MRI-ESM3-4 abrupt-4xCO2
+
+## 2026-12-27 — cmip7_n34r.py (2 failed)
+- Git: a3e1751  |  Written: 0  |  Skipped (existed): 0
+- Dropped (NaN): 0
+- No members: MRI MRI-ESM3-4 1pctCO2, MRI MRI-ESM3-4 abrupt-4xCO2
+
+## 2026-12-27 — cmip7_n34.py (2 failed)
+- Git: a3e1751  |  Written: 0  |  Skipped (existed): 0
+- Dropped (NaN): 0
+- No members: MRI MRI-ESM3-4 1pctCO2, MRI MRI-ESM3-4 abrupt-4xCO2
+
 ## 2026-12-26 — cmip7_ar6.py --variable pr
 - Git: 493967e  |  Written: 1  |  Skipped (existed): 0
 - Dropped (NaN): 0

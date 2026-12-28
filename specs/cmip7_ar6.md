@@ -72,9 +72,9 @@ download path was tested on r1 of UKESM1-3-LL and CanESM6-0-MR, `historical` and
 
 ## Open items
 
-- **Status (2026-12-26).** `tas` 310 members (15 models, 57 files), now including AWI-ESM3-4-2-veg-HR `1pctCO2` and MRI-ESM3-4 `historical` r4. `pr` 308 members (13 models, 55 files), with MRI-ESM3-4 `historical` r4 added on 2026-12-24. MRI-ESM3-4 `piControl` r1 was added to both on 2026-12-26, computed from downloaded copies (see the open items in `specs/cmip7_n34.md`). ACCESS-ESM1-6 `piControl` r1 `pr`, which had failed repeatedly when its server closed connections, completed with segment-level retries and `--connections 2`.
+- **Status (2026-12-27).** `tas` 312 members (15 models, 59 files), now including AWI-ESM3-4-2-veg-HR `1pctCO2` and MRI-ESM3-4 `historical` r4. `pr` 310 members (13 models, 57 files), with MRI-ESM3-4 `historical` r4 added on 2026-12-24. MRI-ESM3-4 `piControl` r1 was added to both on 2026-12-26, and `1pctCO2` and `abrupt-4xCO2` r1 on 2026-12-27, all computed from downloaded copies (see the open items in `specs/cmip7_n34.md`). ACCESS-ESM1-6 `piControl` r1 `pr`, which had failed repeatedly when its server closed connections, completed with segment-level retries and `--connections 2`.
 - **UKCM2a-0-HH left out** because of its size; see the TODO in `specs/cmip7_n34.md`.
-- **QC:** `qc_ar6.py` passes for `cmip7_ar6_data` and `cmip7_ar6_pr_data` (both 2026-12-26). Its `--recompute` check supports CMIP6 only.
+- **QC:** `qc_ar6.py` passes for `cmip7_ar6_data` and `cmip7_ar6_pr_data` (both 2026-12-27). Its `--recompute` check supports CMIP6 only.
 - **CanESM5-1 `piControl` r1 `tas` is short (found 2026-12-22).** It covers 401 years (6500-01 to 6900-12); `pr` and the `n34` file cover 1,000 (to 7499-12). The ESGF catalogs list only those four `tas` files, so nothing failed on our side. To decide: ask CCCma about the missing years or use the common 401 years. If the files appear later under the same version (`v20190429`), `--dry-run` and `check_cmip7.py` report a changed file count (none on 2026-12-25); then delete the member's file in `cmip7_ar6_data/members/` and rerun.
 
 ## Verification Snippet
